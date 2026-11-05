@@ -1,0 +1,104 @@
+# CAPSULE — Assumptions
+
+This file records every assumption made during implementation. Review and update as needed.
+
+---
+
+## Medicine Catalog
+
+1. **Group-type rows**: END-05 ("Insulin - rapid-acting analogues") and HAE-03 ("Coagulation factor VIII (recombinant)") are seeded as single catalog entries representing categories rather than specific INNs. Listings against them will select a specific product at listing time.
+
+2. **Agalsidase alfa / beta (RAR-04)**: Treated as a single combined catalog entry. Both variants share handling class C and IV infusion route.
+
+3. **Sacubitril/valsartan (CVD-01)**: Single combination entry with `is_combination = true`. Always prescribed as a fixed-dose combination. Strength expressed via `strength_label` (e.g. "24mg/26mg").
+
+4. **Elexacaftor + tezacaftor + ivacaftor (RAR-01)**: Marked `is_combination = true`. Triple combination product. Strength expressed via `strength_label`.
+
+5. **ORAL_GRANULES**: Added to the dosage-form enum for RAR-01 ("Oral tablet / granules"). Replaces the generic OTHER form.
+
+6. **No NMRA = Y in data**: The dataset contains only "N" and "Unknown" NMRA values. The REGISTERED status is supported for future admin-managed entries.
+
+7. **Coagulation factor IX (HAE-04)**: Treated as a regular catalog entry (not flagged as group-type). Its INN is specific enough.
+
+## Dosage Form Mapping
+
+8. **SC injection variants**: "SC injection", "SC injection (pre-filled)", "SC injection (every 2 weeks)", and "SC injection given by a clinician" all map to SC_INJECTION. Scheduling/administration detail is clinical context, not a dosage form distinction.
+
+9. **SC pen variants**: "SC pre-filled pen / syringe", "SC pre-filled syringe / pen", and "SC pen" all map to SC_PEN. "SC pen / cartridge / vial" maps to both SC_PEN and SC_INJECTION.
+
+10. **CVD-10 "SC injection given by a clinician" (Inclisiran)**: This is Class C (clinician-administered), so it will be rejected for listing regardless. SC_INJECTION mapping is for schema completeness.
+
+11. **SC/IV injection**: Maps to SC_INJECTION + IV_INJECTION (all applicable forms).
+
+12. **SC or IV infusion**: Maps to SC_INJECTION + IV_INFUSION (all applicable forms).
+
+## Strength & Matching
+
+13. **Strength normalization**: All mass units normalized to mg before persistence. g → ×1000, mcg → ÷1000. Concentration mcg/ml → mg/ml (÷1000). The DB stores only canonical units: MG, ML, MG_PER_ML, IU, IU_PER_ML, UNITS, UNITS_PER_ML. Values are NUMERIC(15,6) / BigDecimal, never floating point.
+
+14. **Strength mutual exclusivity**: Exactly one representation is used per row. Either (`strength_value` IS NOT NULL AND `strength_unit` IS NOT NULL AND `strength_label` IS NULL) or (`strength_label` IS NOT NULL AND both value/unit are NULL). Enforced by a DB CHECK constraint.
+
+15. **Combination product matching**: When `medicine_catalog.is_combination = true`, matching compares `strength_label` strings. Labels are normalized to lowercase, no spaces, fixed ingredient order (e.g. "24mg/26mg"). Non-combination matching uses catalog_id + strength_value + strength_unit + dosage_form.
+
+16. **strength_label normalization**: Normalized to lowercase, no whitespace, slashes between ingredients, ingredients in alphabetical order of their component name. E.g. "Sacubitril 24 mg / Valsartan 26 mg" → "sacubitril24mg/valsartan26mg". This canonical form ensures matching reliability.
+
+## Quantity & Dosage
+
+17. **quantity_unit**: Quantities on listings and prescription_items are counts of a dispensing unit (TABLET, CAPSULE, VIAL, PEN, BOTTLE, SACHET, AMPOULE, OTHER). A service rule validates compatibility between `quantity_unit` and `dosage_form`.
+
+18. **Dosage form validation**: The `dosage_form` on a listing or prescription_item must be one of the catalog entry's allowed dosage forms (stored in `medicine_catalog_dosage_forms`). Enforced in service and tested.
+
+## Claims & Quantities
+
+19. **Claim status sets**: Two defined sets:
+    - **Counting toward prescribed quantity**: REQUESTED, ADMIN_APPROVED, HANDOVER_ARRANGED, COMPLETED
+    - **Blocking duplicate (prescription_item_id, listing_id)**: REQUESTED, ADMIN_APPROVED, HANDOVER_ARRANGED, ISSUE_REPORTED
+
+20. **quantity_reserved release**: Released only if the cancelled/rejected claim had reached ADMIN_APPROVED or HANDOVER_ARRANGED. Claims cancelled while still REQUESTED never had quantity reserved.
+
+21. **Class D claim approval**: Requires a CONFIRMED doctor_confirmation targeting that claim before an admin can approve it.
+
+22. **Patient claim ownership**: `claims.patient_id` must equal `prescription.patient_id` (via `prescription_item → prescription`). Enforced in service and tested.
+
+23. **Self-claim prevention**: A user cannot claim their own listing (`claims.patient_id != listing.donor_id`). Enforced in service.
+
+## Listings
+
+24. **Donor withdrawal restriction**: A donor cannot withdraw a listing while `quantity_reserved > 0`. Enforced in service.
+
+25. **Concurrency at claim approval**: The listing row is locked with PESSIMISTIC_WRITE, then the service re-verifies that the requested quantity is still unreserved. The `version` column (optimistic lock) is retained for other listing updates.
+
+## Prescriptions
+
+26. **Prescription validity**: `prescriptions.valid_until` defaults to `issued_date + capsule.prescription.validity-days` (configurable, default 180 days). Prescriptions past `valid_until` cannot be used for new claims. Set by the service at creation time.
+
+27. **No doctor_id on prescriptions**: Doctor involvement is represented entirely by the `doctor_confirmations` table. A prescription has no direct FK to a doctor.
+
+## Handover
+
+28. **Admin-mediated handover (v1)**: In v1, handover is admin-mediated. After claim approval, the admin sets `handover_note` and `handover_arranged_at`. Both patient and donor confirm completion in the app. No patient contact details are ever exposed to donors. The donor sees only the medicine details and the patient's masked `public_alias`.
+
+## Security & Identity
+
+29. **public_alias generation**: Random PT-XXXX format (4 uppercase alphanumeric characters), not derived from UUID. Generation retries on unique-constraint violation to handle collisions.
+
+30. **Refresh token rotation**: Reusing a revoked token triggers revocation of the entire token family (all descendants via `replaced_by` chain).
+
+31. **Audit log transactions**: Audit log entries are written in the same transaction as the admin action they record, ensuring atomicity.
+
+32. **NIC handling (v1)**: `nic_number` is stored as plain text in v1. It is never logged and never exposed outside admin-facing DTOs. Future improvement: HMAC hash for lookups plus AES encryption for the stored value, so the plain-text NIC is only visible when an admin explicitly decrypts it.
+
+## General
+
+33. **Patient-as-donor**: APPROVED patients can create listings as INDIVIDUAL donors from the same account. Same handling-class restrictions as regular INDIVIDUAL donors apply (e.g. Class B rejected).
+
+34. **File storage**: Local-disk implementation only in v1, behind a `FileStorageService` interface for future cloud migration.
+
+35. **Price arrangement**: For FAIR_PRICE listings, price negotiation happens outside the app. `price_note` is informational only.
+
+36. **Controlled/restricted drugs**: Excluded from v1 as stated in the spec.
+
+37. **Notifications**: Stub implementations for FCM push and email in v1; in-app notifications fully functional.
+
+38. **Database Role Privileges (v1)**: In v1, the application connects as the database/table owner (`capsule_user`). Introducing a dedicated, privilege-restricted application role (e.g. revoking TRUNCATE/DROP and enforcing DDL restrictions at the PostgreSQL user/grant level) is documented as a future security hardening step.
+

@@ -1,0 +1,25 @@
+server:
+  port: ${PORT:8080}
+
+spring:
+  datasource:
+    url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME:capsule}}
+    username: ${SPRING_DATASOURCE_USERNAME:${DB_USER:capsule_user}}
+    password: ${SPRING_DATASOURCE_PASSWORD:${DB_PASSWORD:capsule_pass}}
+    driver-class-name: org.postgresql.Driver
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.PostgreSQLDialect
+        format_sql: true
+    show-sql: false
+  flyway:
+    enabled: true
+    baseline-on-migrate: true
+    locations: classpath:db/migration
+
+admin:
+  email: ${ADMIN_EMAIL:admin@capsule.lk}
+  password: ${ADMIN_PASSWORD:Admin@Capsule2026}

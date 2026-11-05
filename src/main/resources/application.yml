@@ -1,0 +1,28 @@
+spring:
+  application:
+    name: capsule-backend
+  profiles:
+    active: ${SPRING_PROFILES_ACTIVE:dev}
+
+capsule:
+  listing:
+    min-shelf-life-months: 6
+    handover-buffer-days: 14
+  prescription:
+    validity-days: 180
+  security:
+    max-failed-logins: 5
+    lockout-duration-minutes: 15
+    jwt:
+      secret: ${JWT_SECRET:capsule-super-secure-jwt-secret-key-32-bytes-long-min!}
+      access-token-expiration-minutes: 15
+      refresh-token-expiration-days: 7
+    file-encryption-key: ${CAPSULE_FILE_ENCRYPTION_KEY:12345678901234567890123456789012}
+
+springdoc:
+  api-docs:
+    path: /v3/api-docs
+  swagger-ui:
+    path: /swagger-ui.html
+    operations-sorter: method
+    tags-sorter: alpha

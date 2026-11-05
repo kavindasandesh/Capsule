@@ -1,0 +1,75 @@
+version: '3.8'
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: capsule-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${DB_NAME:-capsule}
+      POSTGRES_USER: ${DB_USER:-capsule_user}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-capsule_pass}
+    ports:
+      - "${DB_PORT:-5432}:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-capsule_user} -d ${DB_NAME:-capsule}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 5s
+    networks:
+      - capsule-network
+
+  pgadmin:
+    image: dpage/pgadmin4:latest
+    container_name: capsule-pgadmin
+    restart: unless-stopped
+    environment:
+      PGADMIN_DEFAULT_EMAIL: ${PGADMIN_EMAIL:-admin@capsule.lk}
+      PGADMIN_DEFAULT_PASSWORD: ${PGADMIN_PASSWORD:-admin123}
+      PGADMIN_CONFIG_SERVER_MODE: 'False'
+    ports:
+      - "${PGADMIN_PORT:-5050}:80"
+    volumes:
+      - pgadmin_data:/var/lib/pgadmin
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - capsule-network
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: capsule-app
+    restart: unless-stopped
+    environment:
+      SPRING_PROFILES_ACTIVE: prod
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/${DB_NAME:-capsule}
+      SPRING_DATASOURCE_USERNAME: ${DB_USER:-capsule_user}
+      SPRING_DATASOURCE_PASSWORD: ${DB_PASSWORD:-capsule_pass}
+      JWT_SECRET: ${JWT_SECRET:-capsule-super-secure-jwt-secret-key-32-bytes-long-min!}
+      CAPSULE_FILE_ENCRYPTION_KEY: ${CAPSULE_FILE_ENCRYPTION_KEY:-12345678901234567890123456789012}
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-admin@capsule.lk}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-Admin@Capsule2026}
+    ports:
+      - "8080:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - capsule-network
+
+volumes:
+  postgres_data:
+    name: capsule-postgres-data
+  pgadmin_data:
+    name: capsule-pgadmin-data
+
+networks:
+  capsule-network:
+    name: capsule-network
+    driver: bridge
