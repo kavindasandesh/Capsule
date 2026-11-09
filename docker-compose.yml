@@ -47,7 +47,7 @@ services:
     container_name: capsule-app
     restart: unless-stopped
     environment:
-      SPRING_PROFILES_ACTIVE: prod
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-dev}
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/${DB_NAME:-capsule}
       SPRING_DATASOURCE_USERNAME: ${DB_USER:-capsule_user}
       SPRING_DATASOURCE_PASSWORD: ${DB_PASSWORD:-capsule_pass}

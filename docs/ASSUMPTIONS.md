@@ -80,7 +80,7 @@ This file records every assumption made during implementation. Review and update
 
 ## Security & Identity
 
-29. **public_alias generation**: Random PT-XXXX format (4 uppercase alphanumeric characters), not derived from UUID. Generation retries on unique-constraint violation to handle collisions.
+29. **public_alias generation**: Random `PT-` + 6 uppercase alphanumeric characters from an alphabet excluding ambiguous characters (`0`, `O`, `1`, `I`, `L`), resulting in format `PT-XXXXXX` (e.g. `PT-247K9M`), not derived from UUID. Generation and persistence retries on unique-constraint violation in an isolated transaction (`REQUIRES_NEW`) to cleanly handle collisions.
 
 30. **Refresh token rotation**: Reusing a revoked token triggers revocation of the entire token family (all descendants via `replaced_by` chain).
 
@@ -101,4 +101,7 @@ This file records every assumption made during implementation. Review and update
 37. **Notifications**: Stub implementations for FCM push and email in v1; in-app notifications fully functional.
 
 38. **Database Role Privileges (v1)**: In v1, the application connects as the database/table owner (`capsule_user`). Introducing a dedicated, privilege-restricted application role (e.g. revoking TRUNCATE/DROP and enforcing DDL restrictions at the PostgreSQL user/grant level) is documented as a future security hardening step.
+
+39. **API Error Format Choice**: A standardized custom `ErrorResponse` schema (`timestamp`, `status`, `error`, `message`, `path`, and `validationErrors` map) is used across all `@ControllerAdvice` handlers rather than RFC 7807 `ProblemDetail`. This ensures clean, predictable, and strongly typed JSON parsing for Flutter client models (both Flutter Mobile and Flutter Web) while keeping field-level validation errors intuitive. Adoption of RFC 7807/RFC 9457 `ProblemDetail` is documented as an alternative standard.
+
 
