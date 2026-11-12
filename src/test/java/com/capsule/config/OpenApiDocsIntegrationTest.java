@@ -41,7 +41,7 @@ class OpenApiDocsIntegrationTest {
     private MockMvc mockMvc;
 
     @Test
-    @DisplayName("OpenAPI /v3/api-docs is publicly reachable and documents auth and user endpoints")
+    @DisplayName("OpenAPI /v3/api-docs is publicly reachable and documents auth, user, file, prescription and catalog endpoints")
     void shouldExposeAuthAndUserEndpointsInApiDocs() throws Exception {
         mockMvc.perform(get("/v3/api-docs"))
                 .andExpect(status().isOk())
@@ -51,6 +51,13 @@ class OpenApiDocsIntegrationTest {
                 .andExpect(jsonPath("$.paths['/api/v1/auth/logout']").exists())
                 .andExpect(jsonPath("$.paths['/api/v1/users/me']").exists())
                 .andExpect(jsonPath("$.paths['/api/v1/users/me/profile']").exists())
+                .andExpect(jsonPath("$.paths['/api/v1/files']").exists())
+                .andExpect(jsonPath("$.paths['/api/v1/files/{id}']").exists())
+                .andExpect(jsonPath("$.paths['/api/v1/patient/prescriptions']").exists())
+                .andExpect(jsonPath("$.paths['/api/v1/patient/prescriptions/{id}']").exists())
+                .andExpect(jsonPath("$.paths['/api/v1/catalog']").exists())
+                .andExpect(jsonPath("$.paths['/api/v1/catalog/{id}']").exists())
+                .andExpect(jsonPath("$.paths['/api/v1/admin/catalog']").exists())
                 .andExpect(jsonPath("$.components.securitySchemes.bearerAuth").exists());
     }
 

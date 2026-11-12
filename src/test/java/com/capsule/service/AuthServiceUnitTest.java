@@ -434,6 +434,6 @@ class AuthServiceUnitTest {
                 .hasMessageContaining("Revoked refresh token reused");
 
         assertThat(activeToken1.isRevoked()).isTrue();
-        verify(refreshTokenRepository).save(activeToken1);
+        verify(refreshTokenRepository).saveAllAndFlush(anyList());
     }
 }

@@ -52,11 +52,14 @@ services:
       SPRING_DATASOURCE_USERNAME: ${DB_USER:-capsule_user}
       SPRING_DATASOURCE_PASSWORD: ${DB_PASSWORD:-capsule_pass}
       JWT_SECRET: ${JWT_SECRET:-capsule-super-secure-jwt-secret-key-32-bytes-long-min!}
-      CAPSULE_FILE_ENCRYPTION_KEY: ${CAPSULE_FILE_ENCRYPTION_KEY:-12345678901234567890123456789012}
+      CAPSULE_FILE_ENCRYPTION_KEY: ${CAPSULE_FILE_ENCRYPTION_KEY:-MTIzNDU2Nzg5MDEyMzQ1Njc4OTAxMjM0NTY3ODkwMTI=}
+      CAPSULE_STORAGE_PATH: /var/capsule/storage
       ADMIN_EMAIL: ${ADMIN_EMAIL:-admin@capsule.lk}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:-Admin@Capsule2026}
     ports:
       - "8080:8080"
+    volumes:
+      - storage_data:/var/capsule/storage
     depends_on:
       postgres:
         condition: service_healthy
@@ -68,6 +71,8 @@ volumes:
     name: capsule-postgres-data
   pgadmin_data:
     name: capsule-pgadmin-data
+  storage_data:
+    name: capsule-storage-data
 
 networks:
   capsule-network:

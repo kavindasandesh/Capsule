@@ -185,7 +185,7 @@ public class AuthService {
                 .build();
     }
 
-    @Transactional
+    @Transactional(noRollbackFor = {InvalidTokenException.class, AccountBlockedException.class})
     public AuthResponse refreshToken(RefreshTokenRequest request) {
         String tokenHash = jwtService.hashToken(request.getRefreshToken());
         RefreshToken storedToken = refreshTokenRepository.findByTokenHash(tokenHash)
@@ -197,11 +197,9 @@ public class AuthService {
                     storedToken.getUserId());
             List<RefreshToken> activeTokens = refreshTokenRepository.findByUserId(storedToken.getUserId());
             for (RefreshToken t : activeTokens) {
-                if (t.getRevokedAt() == null) {
-                    t.setRevokedAt(Instant.now());
-                    refreshTokenRepository.save(t);
-                }
+                t.setRevokedAt(Instant.now());
             }
+            refreshTokenRepository.saveAllAndFlush(activeTokens);
             throw new InvalidTokenException("Revoked refresh token reused. All active sessions have been terminated for security.");
         }
 
@@ -213,6 +211,9 @@ public class AuthService {
                 .orElseThrow(() -> new ResourceNotFoundException("User not found"));
 
         if (user.isBlocked()) {
+            // Revoke the submitted token so it cannot be reused after block
+            storedToken.setRevokedAt(Instant.now());
+            refreshTokenRepository.saveAndFlush(storedToken);
             throw new AccountBlockedException("Account has been blocked by an administrator");
         }
 

@@ -3,6 +3,10 @@ spring:
     name: capsule-backend
   profiles:
     active: ${SPRING_PROFILES_ACTIVE:dev}
+  servlet:
+    multipart:
+      max-file-size: 10MB
+      max-request-size: 10MB
 
 capsule:
   listing:
@@ -10,6 +14,9 @@ capsule:
     handover-buffer-days: 14
   prescription:
     validity-days: 180
+  storage:
+    path: ${CAPSULE_STORAGE_PATH:./storage}
+    max-file-size-bytes: 10485760
   security:
     max-failed-logins: 5
     lockout-duration-minutes: 15
@@ -17,7 +24,7 @@ capsule:
       secret: ${JWT_SECRET:capsule-super-secure-jwt-secret-key-32-bytes-long-min!}
       access-token-expiration-minutes: 15
       refresh-token-expiration-days: 7
-    file-encryption-key: ${CAPSULE_FILE_ENCRYPTION_KEY:12345678901234567890123456789012}
+    file-encryption-key: ${CAPSULE_FILE_ENCRYPTION_KEY:MTIzNDU2Nzg5MDEyMzQ1Njc4OTAxMjM0NTY3ODkwMTI=}
 
 springdoc:
   api-docs:

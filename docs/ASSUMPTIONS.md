@@ -105,3 +105,25 @@ This file records every assumption made during implementation. Review and update
 39. **API Error Format Choice**: A standardized custom `ErrorResponse` schema (`timestamp`, `status`, `error`, `message`, `path`, and `validationErrors` map) is used across all `@ControllerAdvice` handlers rather than RFC 7807 `ProblemDetail`. This ensures clean, predictable, and strongly typed JSON parsing for Flutter client models (both Flutter Mobile and Flutter Web) while keeping field-level validation errors intuitive. Adoption of RFC 7807/RFC 9457 `ProblemDetail` is documented as an alternative standard.
 
 
+
+
+40. **QuantityUnit Compatibility by DosageForm**:
+    Dispensing units (`quantity_unit`) are strictly validated against the item's `dosage_form` using the approved mapping matrix:
+    - `TABLET` → `TABLET`
+    - `CAPSULE` → `CAPSULE`
+    - `ORAL_SOLUTION` → `BOTTLE`
+    - `ORAL_GRANULES` → `SACHET`, `BOTTLE`
+    - `SC_INJECTION` → `VIAL`, `AMPOULE`
+    - `IV_INJECTION` → `VIAL`, `AMPOULE`
+    - `IM_INJECTION` → `VIAL`, `AMPOULE`
+    - `SC_PEN` → `PEN`
+    - `IV_INFUSION` → `VIAL`
+    - `INHALATION` → `VIAL`, `AMPOULE`, `BOTTLE`
+    - `IMPLANT` → `OTHER`
+    Quantities represent discrete counts of that unit.
+
+41. **Prescription Files and Ownership**:
+    Each prescription submission must include 1 to 5 file IDs referencing pre-uploaded `stored_files` rows with `purpose = PRESCRIPTION` owned by the patient. Files cannot be shared or re-used across multiple prescriptions.
+
+42. **Encrypted File Storage & Privacy**:
+    Files are stored on local disk under a sandboxed directory configured via `capsule.storage.path` and mapped to a Docker volume (`storage_data`). Every file is encrypted using AES-256-GCM with a random 12-byte IV per file and the file's UUID as Additional Authenticated Data (AAD). Download access is strictly limited to the file owner and `ADMIN` users; unauthorized requests receive HTTP 404 (not 403) to prevent ID enumeration. Admin downloads automatically record an immutable `audit_logs` entry.
