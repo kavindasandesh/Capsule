@@ -30,9 +30,14 @@ public class MedicineCatalogController {
     public ResponseEntity<Page<MedicineCatalogResponse>> searchCatalog(
             @RequestParam(required = false) String q,
             @RequestParam(required = false) String category,
-            @RequestParam(required = false) String handlingClass,
-            @RequestParam(required = false) DosageForm dosageForm,
+            @RequestParam(value = "handling_class", required = false) String handlingClassSnake,
+            @RequestParam(value = "handlingClass", required = false) String handlingClassCamel,
+            @RequestParam(value = "dosage_form", required = false) DosageForm dosageFormSnake,
+            @RequestParam(value = "dosageForm", required = false) DosageForm dosageFormCamel,
             @PageableDefault(size = 20) Pageable pageable) {
+
+        String handlingClass = handlingClassSnake != null ? handlingClassSnake : handlingClassCamel;
+        DosageForm dosageForm = dosageFormSnake != null ? dosageFormSnake : dosageFormCamel;
 
         return ResponseEntity.ok(catalogService.searchPublicCatalog(q, category, handlingClass, dosageForm, pageable));
     }

@@ -127,3 +127,6 @@ This file records every assumption made during implementation. Review and update
 
 42. **Encrypted File Storage & Privacy**:
     Files are stored on local disk under a sandboxed directory configured via `capsule.storage.path` and mapped to a Docker volume (`storage_data`). Every file is encrypted using AES-256-GCM with a random 12-byte IV per file and the file's UUID as Additional Authenticated Data (AAD). Download access is strictly limited to the file owner and `ADMIN` users; unauthorized requests receive HTTP 404 (not 403) to prevent ID enumeration. Admin downloads automatically record an immutable `audit_logs` entry.
+
+43. **Orphaned File Storage Cleanup**:
+    Uploaded files that are not subsequently attached to any prescription or listing are considered orphans. A scheduled background cleanup job to periodically prune unattached stored files older than a retention threshold is documented as a future maintenance task.

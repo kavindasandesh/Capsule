@@ -43,7 +43,7 @@ class PrescriptionIntegrationTest {
             .withPassword("capsule_presc_pass");
 
     private static final String TEST_JWT_SECRET = "capsule-super-secure-jwt-secret-key-32-bytes-long-min!";
-    private static final String TEST_FILE_KEY = "MTIzNDU2Nzg5MDEyMzQ1Njc4OTAxMjM0NTY3ODkwMTI=";
+    private static final String TEST_FILE_KEY = "MDEyMzQ1Njc4OTAxMjM0NTY3ODkwMTIzNDU2Nzg5MDE=";
 
     @DynamicPropertySource
     static void configureProperties(DynamicPropertyRegistry registry) {
@@ -378,5 +378,134 @@ class PrescriptionIntegrationTest {
                         .header("Authorization", "Bearer " + patient1Token))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.id").value(rxId));
+    }
+
+    @Test
+    @DisplayName("Prescription with 0 items is rejected")
+    void shouldRejectZeroItemsPrescription() throws Exception {
+        String token = getAuthToken("p_rx_zero_items@capsule.lk", "StrongPass123!", UserRole.PATIENT);
+        UUID fileId = uploadFile(token, FilePurpose.PRESCRIPTION);
+
+        CreatePrescriptionRequest request = CreatePrescriptionRequest.builder()
+                .issuedDate(LocalDate.now())
+                .fileIds(List.of(fileId))
+                .items(List.of()) // 0 items
+                .build();
+
+        mockMvc.perform(post("/api/v1/patient/prescriptions")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .header("Authorization", "Bearer " + token)
+                        .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    @DisplayName("Prescription with more than 10 items is rejected")
+    void shouldRejectMoreThanTenItemsPrescription() throws Exception {
+        String token = getAuthToken("p_rx_eleven_items@capsule.lk", "StrongPass123!", UserRole.PATIENT);
+        UUID fileId = uploadFile(token, FilePurpose.PRESCRIPTION);
+        MedicineCatalog med = catalogRepository.findByCode("CVD-02").orElseThrow();
+
+        // Build 11 items
+        List<PrescriptionItemRequest> items = java.util.stream.IntStream.range(0, 11)
+                .mapToObj(i -> PrescriptionItemRequest.builder()
+                        .catalogId(med.getId())
+                        .strengthValue(new BigDecimal("10"))
+                        .strengthUnit("mg")
+                        .dosageForm(DosageForm.TABLET)
+                        .quantity(10)
+                        .quantityUnit(QuantityUnit.TABLET)
+                        .build())
+                .toList();
+
+        CreatePrescriptionRequest request = CreatePrescriptionRequest.builder()
+                .issuedDate(LocalDate.now())
+                .fileIds(List.of(fileId))
+                .items(items)
+                .build();
+
+        mockMvc.perform(post("/api/v1/patient/prescriptions")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .header("Authorization", "Bearer " + token)
+                        .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    @DisplayName("Combination medicine requires strength_label and rejects value/unit")
+    void shouldRequireStrengthLabelAndRejectValueUnitForCombinationMedicine() throws Exception {
+        String token = getAuthToken("p_rx_combo@capsule.lk", "StrongPass123!", UserRole.PATIENT);
+        UUID fileId = uploadFile(token, FilePurpose.PRESCRIPTION);
+        MedicineCatalog comboMed = catalogRepository.findByCode("CVD-01").orElseThrow(); // Sacubitril / Valsartan
+        assertThat(comboMed.isCombination()).isTrue();
+
+        // 1. Combination with value/unit provided must be rejected
+        CreatePrescriptionRequest requestWithValueUnit = CreatePrescriptionRequest.builder()
+                .issuedDate(LocalDate.now())
+                .fileIds(List.of(fileId))
+                .items(List.of(PrescriptionItemRequest.builder()
+                        .catalogId(comboMed.getId())
+                        .strengthValue(new BigDecimal("100"))
+                        .strengthUnit("mg")
+                        .dosageForm(DosageForm.TABLET)
+                        .quantity(30)
+                        .quantityUnit(QuantityUnit.TABLET)
+                        .build()))
+                .build();
+
+        mockMvc.perform(post("/api/v1/patient/prescriptions")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .header("Authorization", "Bearer " + token)
+                        .content(objectMapper.writeValueAsString(requestWithValueUnit)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value(org.hamcrest.Matchers.containsString("Combination products must use strength_label")));
+
+        // 2. Combination with valid strength_label succeeds
+        CreatePrescriptionRequest validComboReq = CreatePrescriptionRequest.builder()
+                .issuedDate(LocalDate.now())
+                .fileIds(List.of(fileId))
+                .items(List.of(PrescriptionItemRequest.builder()
+                        .catalogId(comboMed.getId())
+                        .strengthLabel("sacubitril49mg+valsartan51mg")
+                        .dosageForm(DosageForm.TABLET)
+                        .quantity(30)
+                        .quantityUnit(QuantityUnit.TABLET)
+                        .build()))
+                .build();
+
+        mockMvc.perform(post("/api/v1/patient/prescriptions")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .header("Authorization", "Bearer " + token)
+                        .content(objectMapper.writeValueAsString(validComboReq)))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.items[0].strengthLabel").value("sacubitril49mg+valsartan51mg"));
+    }
+
+    @Test
+    @DisplayName("Non-combination medicine rejects strength_label")
+    void shouldRejectStrengthLabelForNonCombinationMedicine() throws Exception {
+        String token = getAuthToken("p_rx_noncombo@capsule.lk", "StrongPass123!", UserRole.PATIENT);
+        UUID fileId = uploadFile(token, FilePurpose.PRESCRIPTION);
+        MedicineCatalog nonComboMed = catalogRepository.findByCode("CVD-02").orElseThrow();
+        assertThat(nonComboMed.isCombination()).isFalse();
+
+        CreatePrescriptionRequest request = CreatePrescriptionRequest.builder()
+                .issuedDate(LocalDate.now())
+                .fileIds(List.of(fileId))
+                .items(List.of(PrescriptionItemRequest.builder()
+                        .catalogId(nonComboMed.getId())
+                        .strengthLabel("dapagliflozin10mg") // Not allowed for non-combination
+                        .dosageForm(DosageForm.TABLET)
+                        .quantity(30)
+                        .quantityUnit(QuantityUnit.TABLET)
+                        .build()))
+                .build();
+
+        mockMvc.perform(post("/api/v1/patient/prescriptions")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .header("Authorization", "Bearer " + token)
+                        .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value(org.hamcrest.Matchers.containsString("Non-combination products must use strength_value and strength_unit")));
     }
 }

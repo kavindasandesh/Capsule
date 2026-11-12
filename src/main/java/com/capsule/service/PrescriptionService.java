@@ -43,7 +43,14 @@ public class PrescriptionService {
             throw new BadRequestException("issued_date cannot be in the future");
         }
 
-        LocalDate validUntil = request.getIssuedDate().plusDays(defaultValidityDays);
+        LocalDate validUntil = request.getValidUntil() != null
+                ? request.getValidUntil()
+                : request.getIssuedDate().plusDays(defaultValidityDays);
+
+        if (validUntil.isBefore(request.getIssuedDate())) {
+            throw new BadRequestException("valid_until cannot be earlier than issued_date");
+        }
+
         if (validUntil.isBefore(today)) {
             throw new BadRequestException("Prescription has already expired based on validity window (valid_until: " + validUntil + ")");
         }

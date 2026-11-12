@@ -2,12 +2,14 @@ package com.capsule.file;
 
 import com.capsule.domain.DonorType;
 import com.capsule.domain.FilePurpose;
+import com.capsule.domain.StoredFile;
 import com.capsule.domain.User;
 import com.capsule.domain.UserRole;
 import com.capsule.dto.AuthResponse;
 import com.capsule.dto.LoginRequest;
 import com.capsule.dto.RegisterRequest;
 import com.capsule.repository.AuditLogRepository;
+import com.capsule.repository.StoredFileRepository;
 import com.capsule.repository.UserRepository;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.DisplayName;
@@ -46,7 +48,7 @@ class FileIntegrationTest {
             .withPassword("capsule_files_pass");
 
     private static final String TEST_JWT_SECRET = "capsule-super-secure-jwt-secret-key-32-bytes-long-min!";
-    private static final String TEST_FILE_KEY = "MTIzNDU2Nzg5MDEyMzQ1Njc4OTAxMjM0NTY3ODkwMTI=";
+    private static final String TEST_FILE_KEY = "MDEyMzQ1Njc4OTAxMjM0NTY3ODkwMTIzNDU2Nzg5MDE=";
 
     @DynamicPropertySource
     static void configureProperties(DynamicPropertyRegistry registry) {
@@ -70,6 +72,9 @@ class FileIntegrationTest {
 
     @Autowired
     private UserRepository userRepository;
+
+    @Autowired
+    private StoredFileRepository storedFileRepository;
 
     @Autowired
     private AuditLogRepository auditLogRepository;
@@ -99,9 +104,31 @@ class FileIntegrationTest {
     }
 
     @Test
-    @DisplayName("Upload valid JPEG succeeds, sanitizes path traversal in filename, and returns 201")
+    @DisplayName("Upload valid JPEG succeeds and returns 201")
     void shouldUploadValidFileSuccessfully() throws Exception {
         String token = getAuthToken("patient_upload@capsule.lk", "StrongPass123!", UserRole.PATIENT);
+
+        MockMultipartFile file = new MockMultipartFile(
+                "file", "prescription.jpg", "image/jpeg", VALID_JPEG);
+
+        MvcResult result = mockMvc.perform(multipart("/api/v1/files")
+                        .file(file)
+                        .param("purpose", "PRESCRIPTION")
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.id").isNotEmpty())
+                .andExpect(jsonPath("$.purpose").value("PRESCRIPTION"))
+                .andExpect(jsonPath("$.originalName").value("prescription.jpg"))
+                .andReturn();
+
+        Map<?, ?> resp = objectMapper.readValue(result.getResponse().getContentAsString(), Map.class);
+        assertThat(resp.get("id")).isNotNull();
+    }
+
+    @Test
+    @DisplayName("Filename with ../ is neutralized to prevent path traversal")
+    void shouldNeutralizeFilenameWithPathTraversal() throws Exception {
+        String token = getAuthToken("patient_traversal@capsule.lk", "StrongPass123!", UserRole.PATIENT);
 
         MockMultipartFile file = new MockMultipartFile(
                 "file", "../../../etc/passwd_prescription.jpg", "image/jpeg", VALID_JPEG);
@@ -111,13 +138,100 @@ class FileIntegrationTest {
                         .param("purpose", "PRESCRIPTION")
                         .header("Authorization", "Bearer " + token))
                 .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.id").isNotEmpty())
-                .andExpect(jsonPath("$.purpose").value("PRESCRIPTION"))
                 .andExpect(jsonPath("$.originalName").value("passwd_prescription.jpg"))
                 .andReturn();
 
         Map<?, ?> resp = objectMapper.readValue(result.getResponse().getContentAsString(), Map.class);
         assertThat(resp.get("originalName").toString()).doesNotContain("..");
+        assertThat(resp.get("originalName").toString()).doesNotContain("/");
+        assertThat(resp.get("originalName").toString()).doesNotContain("\\");
+    }
+
+    @Test
+    @DisplayName("Size limit: 11 MB file upload is rejected")
+    void shouldRejectFileExceedingSizeLimit() throws Exception {
+        String token = getAuthToken("patient_size@capsule.lk", "StrongPass123!", UserRole.PATIENT);
+
+        // 11 MB payload with valid JPEG header
+        byte[] elevenMb = new byte[11 * 1024 * 1024];
+        System.arraycopy(VALID_JPEG, 0, elevenMb, 0, VALID_JPEG.length);
+
+        MockMultipartFile file = new MockMultipartFile(
+                "file", "large.jpg", "image/jpeg", elevenMb);
+
+        mockMvc.perform(multipart("/api/v1/files")
+                        .file(file)
+                        .param("purpose", "PRESCRIPTION")
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value(org.hamcrest.Matchers.containsString("maximum allowed size")));
+    }
+
+    @Test
+    @DisplayName("File stored on disk is encrypted, not plaintext")
+    void shouldVerifyFileOnDiskIsNotPlaintext() throws Exception {
+        String token = getAuthToken("patient_encrypt@capsule.lk", "StrongPass123!", UserRole.PATIENT);
+
+        // Known plaintext bytes with valid PDF header + readable secret text
+        byte[] sensitiveData = ("%PDF-1.4\n1 0 obj\n<<>>\nendobj\ntrailer\n<<>>\n%%EOF\nSUPER_SECRET_PATIENT_MEDICAL_HISTORY")
+                .getBytes(java.nio.charset.StandardCharsets.UTF_8);
+
+        MockMultipartFile file = new MockMultipartFile(
+                "file", "secret_history.pdf", "application/pdf", sensitiveData);
+
+        MvcResult result = mockMvc.perform(multipart("/api/v1/files")
+                        .file(file)
+                        .param("purpose", "PRESCRIPTION")
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isCreated())
+                .andReturn();
+
+        UUID fileId = UUID.fromString(objectMapper.readValue(result.getResponse().getContentAsString(), Map.class).get("id").toString());
+        StoredFile stored = storedFileRepository.findById(fileId).orElseThrow();
+
+        // Read physical ciphertext file from disk
+        String key = stored.getStorageKey();
+        java.nio.file.Path diskPath = java.nio.file.Path.of("./target/test-storage-files", key.substring(0, 2), key);
+        assertThat(java.nio.file.Files.exists(diskPath)).isTrue();
+
+        byte[] diskBytes = java.nio.file.Files.readAllBytes(diskPath);
+        assertThat(diskBytes).isNotEqualTo(sensitiveData);
+        // Sensitive text must not appear anywhere in the ciphertext file on disk
+        assertThat(new String(diskBytes, java.nio.charset.StandardCharsets.ISO_8859_1))
+                .doesNotContain("SUPER_SECRET_PATIENT_MEDICAL_HISTORY");
+    }
+
+    @Test
+    @DisplayName("Two uploads of the exact same content use different random IVs")
+    void shouldUseDifferentIvsForIdenticalContentUploads() throws Exception {
+        String token = getAuthToken("patient_iv@capsule.lk", "StrongPass123!", UserRole.PATIENT);
+
+        MockMultipartFile file1 = new MockMultipartFile(
+                "file", "doc1.pdf", "application/pdf", VALID_PDF);
+        MvcResult res1 = mockMvc.perform(multipart("/api/v1/files")
+                        .file(file1)
+                        .param("purpose", "PRESCRIPTION")
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isCreated())
+                .andReturn();
+
+        MockMultipartFile file2 = new MockMultipartFile(
+                "file", "doc2.pdf", "application/pdf", VALID_PDF);
+        MvcResult res2 = mockMvc.perform(multipart("/api/v1/files")
+                        .file(file2)
+                        .param("purpose", "PRESCRIPTION")
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isCreated())
+                .andReturn();
+
+        UUID fileId1 = UUID.fromString(objectMapper.readValue(res1.getResponse().getContentAsString(), Map.class).get("id").toString());
+        UUID fileId2 = UUID.fromString(objectMapper.readValue(res2.getResponse().getContentAsString(), Map.class).get("id").toString());
+
+        StoredFile stored1 = storedFileRepository.findById(fileId1).orElseThrow();
+        StoredFile stored2 = storedFileRepository.findById(fileId2).orElseThrow();
+
+        assertThat(stored1.getEncryptionIv()).isNotEqualTo(stored2.getEncryptionIv());
+        assertThat(stored1.getStorageKey()).isNotEqualTo(stored2.getStorageKey());
     }
 
     @Test
@@ -164,21 +278,10 @@ class FileIntegrationTest {
     }
 
     @Test
-    @DisplayName("Access controls: owner and admin can download; others get 404; unauthenticated gets 401; admin download writes audit log")
-    void shouldEnforceDownloadAccessControlsAndAudit() throws Exception {
-        String patientToken = getAuthToken("owner_p@capsule.lk", "StrongPass123!", UserRole.PATIENT);
-        String otherPatientToken = getAuthToken("other_p@capsule.lk", "StrongPass123!", UserRole.PATIENT);
-        String donorToken = getAuthToken("donor_p@capsule.lk", "StrongPass123!", UserRole.DONOR);
-
-        // Admin token
-        LoginRequest adminLogin = LoginRequest.builder().email("system_admin@capsule.lk").password("AdminSecurePass2026!").build();
-        MvcResult adminRes = mockMvc.perform(post("/api/v1/auth/login")
-                .contentType(MediaType.APPLICATION_JSON)
-                .content(objectMapper.writeValueAsString(adminLogin))).andReturn();
-        String adminToken = objectMapper.readValue(adminRes.getResponse().getContentAsString(), AuthResponse.class).getAccessToken();
-
-        // 1. Owner uploads
-        MockMultipartFile file = new MockMultipartFile("file", "my_presc.png", "image/png", VALID_PNG);
+    @DisplayName("Unauthenticated download request returns 401 Unauthorized")
+    void shouldReturn401WhenUnauthenticatedUserAttemptsDownload() throws Exception {
+        String patientToken = getAuthToken("p_unauth_dl@capsule.lk", "StrongPass123!", UserRole.PATIENT);
+        MockMultipartFile file = new MockMultipartFile("file", "test.png", "image/png", VALID_PNG);
         MvcResult upResult = mockMvc.perform(multipart("/api/v1/files")
                         .file(file)
                         .param("purpose", "PRESCRIPTION")
@@ -187,30 +290,97 @@ class FileIntegrationTest {
                 .andReturn();
         String fileId = objectMapper.readValue(upResult.getResponse().getContentAsString(), Map.class).get("id").toString();
 
-        // 2. Unauthenticated request gets 401
         mockMvc.perform(get("/api/v1/files/" + fileId))
                 .andExpect(status().isUnauthorized());
+    }
 
-        // 3. Another patient gets 404 (not 403)
-        mockMvc.perform(get("/api/v1/files/" + fileId).header("Authorization", "Bearer " + otherPatientToken))
+    @Test
+    @DisplayName("Another patient attempting to download file gets 404 (not 403)")
+    void shouldReturn404WhenAnotherPatientAttemptsDownload() throws Exception {
+        String ownerToken = getAuthToken("p_owner_404@capsule.lk", "StrongPass123!", UserRole.PATIENT);
+        String otherPatientToken = getAuthToken("p_other_404@capsule.lk", "StrongPass123!", UserRole.PATIENT);
+
+        MockMultipartFile file = new MockMultipartFile("file", "test.png", "image/png", VALID_PNG);
+        MvcResult upResult = mockMvc.perform(multipart("/api/v1/files")
+                        .file(file)
+                        .param("purpose", "PRESCRIPTION")
+                        .header("Authorization", "Bearer " + ownerToken))
+                .andExpect(status().isCreated())
+                .andReturn();
+        String fileId = objectMapper.readValue(upResult.getResponse().getContentAsString(), Map.class).get("id").toString();
+
+        mockMvc.perform(get("/api/v1/files/" + fileId)
+                        .header("Authorization", "Bearer " + otherPatientToken))
                 .andExpect(status().isNotFound());
+    }
 
-        // 4. A donor gets 404
-        mockMvc.perform(get("/api/v1/files/" + fileId).header("Authorization", "Bearer " + donorToken))
+    @Test
+    @DisplayName("A donor attempting to download a patient file gets 404 (not 403)")
+    void shouldReturn404WhenDonorAttemptsDownloadOfPatientFile() throws Exception {
+        String ownerToken = getAuthToken("p_owner_donor404@capsule.lk", "StrongPass123!", UserRole.PATIENT);
+        String donorToken = getAuthToken("donor_attempt_404@capsule.lk", "StrongPass123!", UserRole.DONOR);
+
+        MockMultipartFile file = new MockMultipartFile("file", "test.png", "image/png", VALID_PNG);
+        MvcResult upResult = mockMvc.perform(multipart("/api/v1/files")
+                        .file(file)
+                        .param("purpose", "PRESCRIPTION")
+                        .header("Authorization", "Bearer " + ownerToken))
+                .andExpect(status().isCreated())
+                .andReturn();
+        String fileId = objectMapper.readValue(upResult.getResponse().getContentAsString(), Map.class).get("id").toString();
+
+        mockMvc.perform(get("/api/v1/files/" + fileId)
+                        .header("Authorization", "Bearer " + donorToken))
                 .andExpect(status().isNotFound());
+    }
 
-        // 5. Owner can download successfully with required headers
-        mockMvc.perform(get("/api/v1/files/" + fileId).header("Authorization", "Bearer " + patientToken))
+    @Test
+    @DisplayName("Owner can download file with required Cache-Control, X-Content-Type-Options, and Content-Disposition headers")
+    void shouldAllowOwnerToDownloadWithRequiredSecurityHeaders() throws Exception {
+        String ownerToken = getAuthToken("p_owner_download@capsule.lk", "StrongPass123!", UserRole.PATIENT);
+
+        MockMultipartFile file = new MockMultipartFile("file", "my_prescription.png", "image/png", VALID_PNG);
+        MvcResult upResult = mockMvc.perform(multipart("/api/v1/files")
+                        .file(file)
+                        .param("purpose", "PRESCRIPTION")
+                        .header("Authorization", "Bearer " + ownerToken))
+                .andExpect(status().isCreated())
+                .andReturn();
+        String fileId = objectMapper.readValue(upResult.getResponse().getContentAsString(), Map.class).get("id").toString();
+
+        mockMvc.perform(get("/api/v1/files/" + fileId)
+                        .header("Authorization", "Bearer " + ownerToken))
                 .andExpect(status().isOk())
                 .andExpect(header().string("Cache-Control", "no-store"))
                 .andExpect(header().string("X-Content-Type-Options", "nosniff"))
                 .andExpect(header().string("Content-Disposition", org.hamcrest.Matchers.containsString("inline; filename=")))
                 .andExpect(content().bytes(VALID_PNG));
+    }
 
-        // 6. Admin can download, and an audit_logs row is written
+    @Test
+    @DisplayName("Admin can download user file and an immutable audit_logs row is written")
+    void shouldAllowAdminToDownloadAndRecordAudit() throws Exception {
+        String ownerToken = getAuthToken("p_admin_audit@capsule.lk", "StrongPass123!", UserRole.PATIENT);
+
+        LoginRequest adminLogin = LoginRequest.builder().email("system_admin@capsule.lk").password("AdminSecurePass2026!").build();
+        MvcResult adminRes = mockMvc.perform(post("/api/v1/auth/login")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(adminLogin))).andReturn();
+        String adminToken = objectMapper.readValue(adminRes.getResponse().getContentAsString(), AuthResponse.class).getAccessToken();
+
+        MockMultipartFile file = new MockMultipartFile("file", "audit_test.png", "image/png", VALID_PNG);
+        MvcResult upResult = mockMvc.perform(multipart("/api/v1/files")
+                        .file(file)
+                        .param("purpose", "PRESCRIPTION")
+                        .header("Authorization", "Bearer " + ownerToken))
+                .andExpect(status().isCreated())
+                .andReturn();
+        String fileId = objectMapper.readValue(upResult.getResponse().getContentAsString(), Map.class).get("id").toString();
+
         int initialAuditCount = auditLogRepository.findByEntityTypeAndEntityIdOrderByCreatedAtDesc("stored_files", UUID.fromString(fileId)).size();
 
-        mockMvc.perform(get("/api/v1/files/" + fileId).header("Authorization", "Bearer " + adminToken))
+        mockMvc.perform(get("/api/v1/files/" + fileId)
+                        .header("Authorization", "Bearer " + adminToken))
                 .andExpect(status().isOk())
                 .andExpect(content().bytes(VALID_PNG));
 

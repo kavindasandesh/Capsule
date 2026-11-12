@@ -6,6 +6,7 @@ import com.capsule.domain.MedicineCatalogDosageForm;
 import com.capsule.dto.MedicineCatalogRequest;
 import com.capsule.dto.MedicineCatalogResponse;
 import com.capsule.exception.BadRequestException;
+import com.capsule.exception.ConflictException;
 import com.capsule.exception.DuplicateResourceException;
 import com.capsule.exception.ResourceNotFoundException;
 import com.capsule.repository.MedicineCatalogDosageFormRepository;
@@ -127,7 +128,7 @@ public class MedicineCatalogService {
                 if (!requestedForms.contains(existing.getDosageForm())) {
                     // Check if referenced by listing or prescription item before removing
                     if (dosageFormRepository.isReferencedByListingOrPrescription(id, existing.getDosageForm().name())) {
-                        throw new BadRequestException("Cannot remove dosage form " + existing.getDosageForm() +
+                        throw new ConflictException("Cannot remove dosage form " + existing.getDosageForm() +
                                 " as it is referenced by existing listings or prescriptions");
                     }
                     dosageFormRepository.delete(existing);
@@ -150,6 +151,47 @@ public class MedicineCatalogService {
                 "{\"code\":\"" + entry.getCode() + "\",\"action\":\"updated\"}");
 
         return getById(entry.getId());
+    }
+
+    @Transactional
+    public MedicineCatalogResponse addDosageForm(UUID catalogId, DosageForm dosageForm, UUID adminId) {
+        MedicineCatalog catalog = catalogRepository.findById(catalogId)
+                .orElseThrow(() -> new ResourceNotFoundException("Medicine catalog entry not found: " + catalogId));
+
+        if (!dosageFormRepository.existsByCatalogIdAndDosageForm(catalogId, dosageForm)) {
+            MedicineCatalogDosageForm df = MedicineCatalogDosageForm.builder()
+                    .catalog(catalog)
+                    .dosageForm(dosageForm)
+                    .build();
+            dosageFormRepository.save(df);
+
+            auditService.record(adminId, "CATALOG_DOSAGE_FORM_ADD", "medicine_catalog_dosage_forms",
+                    catalogId, "{\"code\":\"" + catalog.getCode() + "\",\"dosageForm\":\"" + dosageForm.name() + "\"}");
+        }
+
+        return getById(catalogId);
+    }
+
+    @Transactional
+    public MedicineCatalogResponse removeDosageForm(UUID catalogId, DosageForm dosageForm, UUID adminId) {
+        MedicineCatalog catalog = catalogRepository.findById(catalogId)
+                .orElseThrow(() -> new ResourceNotFoundException("Medicine catalog entry not found: " + catalogId));
+
+        if (!dosageFormRepository.existsByCatalogIdAndDosageForm(catalogId, dosageForm)) {
+            throw new ResourceNotFoundException("Dosage form " + dosageForm + " not found on catalog entry");
+        }
+
+        if (dosageFormRepository.isReferencedByListingOrPrescription(catalogId, dosageForm.name())) {
+            throw new ConflictException("Cannot remove dosage form " + dosageForm +
+                    " as it is referenced by existing listings or prescriptions");
+        }
+
+        dosageFormRepository.deleteByCatalogIdAndDosageForm(catalogId, dosageForm);
+
+        auditService.record(adminId, "CATALOG_DOSAGE_FORM_REMOVE", "medicine_catalog_dosage_forms",
+                catalogId, "{\"code\":\"" + catalog.getCode() + "\",\"dosageForm\":\"" + dosageForm.name() + "\"}");
+
+        return getById(catalogId);
     }
 
     @Transactional

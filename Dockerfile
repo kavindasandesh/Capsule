@@ -26,6 +26,9 @@ RUN groupadd -r capsule && useradd -r -g capsule capsule
 # Copy built JAR from builder stage
 COPY --from=builder /workspace/target/capsule-backend-*.jar app.jar
 
+# Create directory for encrypted storage and set permissions for non-root user
+RUN mkdir -p /var/capsule/storage && chown -R capsule:capsule /var/capsule
+
 # Set ownership
 RUN chown -R capsule:capsule /app
 

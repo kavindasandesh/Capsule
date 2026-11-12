@@ -74,6 +74,9 @@ class MedicineCatalogIntegrationTest {
     @Autowired
     private AuditLogRepository auditLogRepository;
 
+    @Autowired
+    private org.springframework.jdbc.core.JdbcTemplate jdbcTemplate;
+
     private String getAuthToken(String email, String password, UserRole role) throws Exception {
         if (!userRepository.existsByEmail(email)) {
             RegisterRequest reg = RegisterRequest.builder()
@@ -134,16 +137,16 @@ class MedicineCatalogIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.totalElements").value(44));
 
-        // Filter by handling_class
+        // Filter by handling_class (snake_case)
         mockMvc.perform(get("/api/v1/catalog")
-                        .param("handlingClass", "D")
+                        .param("handling_class", "D")
                         .header("Authorization", "Bearer " + token))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.totalElements").value(8));
 
-        // Filter by dosage_form
+        // Filter by dosage_form (snake_case)
         mockMvc.perform(get("/api/v1/catalog")
-                        .param("dosageForm", "TABLET")
+                        .param("dosage_form", "TABLET")
                         .header("Authorization", "Bearer " + token))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.content").isNotEmpty());
@@ -250,5 +253,120 @@ class MedicineCatalogIntegrationTest {
                         .header("Authorization", "Bearer " + patientToken))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.content[?(@.code == 'ONC-44')]").exists());
+    }
+
+    @Test
+    @DisplayName("Admin can add and remove allowed dosage forms and actions are audited")
+    void shouldAllowAdminToAddAndRemoveAllowedDosageFormsAndAudit() throws Exception {
+        LoginRequest adminLogin = LoginRequest.builder().email("system_admin@capsule.lk").password("AdminSecurePass2026!").build();
+        MvcResult adminRes = mockMvc.perform(post("/api/v1/auth/login")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(adminLogin))).andReturn();
+        String adminToken = objectMapper.readValue(adminRes.getResponse().getContentAsString(), AuthResponse.class).getAccessToken();
+
+        MedicineCatalog med = catalogRepository.findByCode("CVD-02").orElseThrow();
+        UUID medId = med.getId();
+
+        // 1. Add IV_INFUSION to CVD-02
+        mockMvc.perform(post("/api/v1/admin/catalog/" + medId + "/dosage-forms")
+                        .header("Authorization", "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"dosageForm\":\"IV_INFUSION\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.allowedDosageForms", org.hamcrest.Matchers.hasItem("IV_INFUSION")));
+
+        // Verify audit log for add
+        assertThat(auditLogRepository.findByEntityTypeAndEntityIdOrderByCreatedAtDesc("medicine_catalog_dosage_forms", medId))
+                .anyMatch(a -> "CATALOG_DOSAGE_FORM_ADD".equals(a.getAction()));
+
+        // 2. Remove IV_INFUSION from CVD-02
+        mockMvc.perform(delete("/api/v1/admin/catalog/" + medId + "/dosage-forms/IV_INFUSION")
+                        .header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.allowedDosageForms", org.hamcrest.Matchers.not(org.hamcrest.Matchers.hasItem("IV_INFUSION"))));
+
+        // Verify audit log for remove
+        assertThat(auditLogRepository.findByEntityTypeAndEntityIdOrderByCreatedAtDesc("medicine_catalog_dosage_forms", medId))
+                .anyMatch(a -> "CATALOG_DOSAGE_FORM_REMOVE".equals(a.getAction()));
+    }
+
+    @Test
+    @DisplayName("Removing a dosage form referenced by an existing prescription item is refused with 409 Conflict")
+    void shouldRefuseRemovingDosageFormReferencedByPrescriptionWith409() throws Exception {
+        LoginRequest adminLogin = LoginRequest.builder().email("system_admin@capsule.lk").password("AdminSecurePass2026!").build();
+        MvcResult adminRes = mockMvc.perform(post("/api/v1/auth/login")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(adminLogin))).andReturn();
+        String adminToken = objectMapper.readValue(adminRes.getResponse().getContentAsString(), AuthResponse.class).getAccessToken();
+
+        MedicineCatalog med = catalogRepository.findByCode("CVD-02").orElseThrow();
+        UUID medId = med.getId();
+
+        // Insert dummy patient, prescription and item referencing TABLET
+        UUID patientId = UUID.randomUUID();
+        jdbcTemplate.update("INSERT INTO users (id, email, password_hash, full_name, role, verification_status) VALUES (?, 'p_ref_test@capsule.lk', 'hash', 'Test P', 'PATIENT', 'APPROVED')", patientId);
+        UUID prescId = UUID.randomUUID();
+        jdbcTemplate.update("INSERT INTO prescriptions (id, patient_id, status, issued_date, valid_until) VALUES (?, ?, 'PENDING', CURRENT_DATE, CURRENT_DATE + 30)", prescId, patientId);
+        jdbcTemplate.update("INSERT INTO prescription_items (id, prescription_id, catalog_id, strength_value, strength_unit, dosage_form, quantity, quantity_unit) VALUES (?, ?, ?, 10, 'MG', 'TABLET', 10, 'TABLET')",
+                UUID.randomUUID(), prescId, medId);
+
+        // Attempt to remove TABLET must fail with 409 Conflict
+        mockMvc.perform(delete("/api/v1/admin/catalog/" + medId + "/dosage-forms/TABLET")
+                        .header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.status").value(409))
+                .andExpect(jsonPath("$.message").value(org.hamcrest.Matchers.containsString("referenced by existing listings or prescriptions")));
+    }
+
+    @Test
+    @DisplayName("Non-admin user cannot mutate the catalog (returns 403 Forbidden)")
+    void shouldRejectNonAdminMutationsOnCatalog() throws Exception {
+        String patientToken = getAuthToken("patient_no_mut@capsule.lk", "StrongPass123!", UserRole.PATIENT);
+        MedicineCatalog med = catalogRepository.findByCode("CVD-02").orElseThrow();
+        UUID medId = med.getId();
+
+        // 1. POST /api/v1/admin/catalog
+        MedicineCatalogRequest newEntry = MedicineCatalogRequest.builder()
+                .code("NON-ADMIN")
+                .genericName("nonadmin")
+                .displayName("Non Admin")
+                .category("Cardiovascular")
+                .handlingClass("A")
+                .nmraStatus("UNKNOWN")
+                .isCombination(false)
+                .allowedDosageForms(List.of(DosageForm.TABLET))
+                .build();
+
+        mockMvc.perform(post("/api/v1/admin/catalog")
+                        .header("Authorization", "Bearer " + patientToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(newEntry)))
+                .andExpect(status().isForbidden());
+
+        // 2. PUT /api/v1/admin/catalog/{id}
+        mockMvc.perform(put("/api/v1/admin/catalog/" + medId)
+                        .header("Authorization", "Bearer " + patientToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(newEntry)))
+                .andExpect(status().isForbidden());
+
+        // 3. PATCH /api/v1/admin/catalog/{id}/active
+        mockMvc.perform(patch("/api/v1/admin/catalog/" + medId + "/active")
+                        .header("Authorization", "Bearer " + patientToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"active\": false}"))
+                .andExpect(status().isForbidden());
+
+        // 4. POST /api/v1/admin/catalog/{id}/dosage-forms
+        mockMvc.perform(post("/api/v1/admin/catalog/" + medId + "/dosage-forms")
+                        .header("Authorization", "Bearer " + patientToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"dosageForm\":\"IV_INFUSION\"}"))
+                .andExpect(status().isForbidden());
+
+        // 5. DELETE /api/v1/admin/catalog/{id}/dosage-forms/{form}
+        mockMvc.perform(delete("/api/v1/admin/catalog/" + medId + "/dosage-forms/TABLET")
+                        .header("Authorization", "Bearer " + patientToken))
+                .andExpect(status().isForbidden());
     }
 }

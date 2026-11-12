@@ -1,7 +1,9 @@
 package com.capsule.controller;
 
+import com.capsule.domain.DosageForm;
 import com.capsule.dto.MedicineCatalogRequest;
 import com.capsule.dto.MedicineCatalogResponse;
+import com.capsule.exception.BadRequestException;
 import com.capsule.security.UserPrincipal;
 import com.capsule.service.MedicineCatalogService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -52,5 +54,34 @@ public class AdminMedicineCatalogController {
             @AuthenticationPrincipal UserPrincipal principal) {
         boolean active = body.getOrDefault("active", true);
         return ResponseEntity.ok(catalogService.setActiveStatus(id, active, principal.getId()));
+    }
+
+    @PostMapping("/{id}/dosage-forms")
+    @Operation(summary = "Add an allowed dosage form to a catalog entry")
+    public ResponseEntity<MedicineCatalogResponse> addDosageForm(
+            @PathVariable UUID id,
+            @RequestParam(required = false) DosageForm dosageForm,
+            @RequestBody(required = false) Map<String, String> body,
+            @AuthenticationPrincipal UserPrincipal principal) {
+        DosageForm targetForm = dosageForm;
+        if (targetForm == null && body != null) {
+            String formStr = body.getOrDefault("dosageForm", body.get("dosage_form"));
+            if (formStr != null) {
+                targetForm = DosageForm.valueOf(formStr.trim().toUpperCase());
+            }
+        }
+        if (targetForm == null) {
+            throw new BadRequestException("dosageForm is required");
+        }
+        return ResponseEntity.ok(catalogService.addDosageForm(id, targetForm, principal.getId()));
+    }
+
+    @DeleteMapping("/{id}/dosage-forms/{dosageForm}")
+    @Operation(summary = "Remove an allowed dosage form from a catalog entry (refused with 409 if referenced)")
+    public ResponseEntity<MedicineCatalogResponse> removeDosageForm(
+            @PathVariable UUID id,
+            @PathVariable DosageForm dosageForm,
+            @AuthenticationPrincipal UserPrincipal principal) {
+        return ResponseEntity.ok(catalogService.removeDosageForm(id, dosageForm, principal.getId()));
     }
 }

@@ -24,7 +24,7 @@ capsule:
       secret: ${JWT_SECRET:capsule-super-secure-jwt-secret-key-32-bytes-long-min!}
       access-token-expiration-minutes: 15
       refresh-token-expiration-days: 7
-    file-encryption-key: ${CAPSULE_FILE_ENCRYPTION_KEY:MTIzNDU2Nzg5MDEyMzQ1Njc4OTAxMjM0NTY3ODkwMTI=}
+    file-encryption-key: ${CAPSULE_FILE_ENCRYPTION_KEY:MDEyMzQ1Njc4OTAxMjM0NTY3ODkwMTIzNDU2Nzg5MDE=}
 
 springdoc:
   api-docs:

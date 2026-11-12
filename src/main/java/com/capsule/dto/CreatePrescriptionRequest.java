@@ -24,6 +24,9 @@ public class CreatePrescriptionRequest {
     @Schema(description = "Date the prescription was issued (must not be in the future)")
     private LocalDate issuedDate;
 
+    @Schema(description = "Optional custom expiration date; defaults to issued_date + validity days (180)")
+    private LocalDate validUntil;
+
     @Schema(description = "Flag as urgent to prioritize matching")
     private boolean urgent;
 
