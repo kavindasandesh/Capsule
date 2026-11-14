@@ -4,6 +4,8 @@ import com.capsule.domain.*;
 import com.capsule.dto.FileUploadResponse;
 import com.capsule.exception.BadRequestException;
 import com.capsule.exception.ResourceNotFoundException;
+import com.capsule.repository.DoctorConfirmationRepository;
+import com.capsule.repository.PrescriptionFileRepository;
 import com.capsule.repository.StoredFileRepository;
 import com.capsule.storage.FileStorageService;
 import lombok.RequiredArgsConstructor;
@@ -17,6 +19,8 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.Paths;
 import java.util.Arrays;
+import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 
@@ -40,6 +44,8 @@ public class FileService {
     private final StoredFileRepository storedFileRepository;
     private final FileStorageService fileStorageService;
     private final AuditService auditService;
+    private final PrescriptionFileRepository prescriptionFileRepository;
+    private final DoctorConfirmationRepository doctorConfirmationRepository;
 
     @Transactional
     public FileUploadResponse upload(MultipartFile file, FilePurpose purpose, User uploader) {
@@ -72,14 +78,17 @@ public class FileService {
         StoredFile saved = storedFileRepository.save(storedFile);
         log.info("File uploaded: id={} purpose={} owner={}", saved.getId(), purpose, uploader.getId());
 
-        return FileUploadResponse.builder()
-                .id(saved.getId())
-                .purpose(saved.getPurpose())
-                .originalName(saved.getOriginalName())
-                .contentType(saved.getContentType())
-                .sizeBytes(saved.getSizeBytes())
-                .createdAt(saved.getCreatedAt())
-                .build();
+        return mapToFileUploadResponse(saved);
+    }
+
+    @Transactional(readOnly = true)
+    public List<FileUploadResponse> getMyFiles(UUID ownerId, FilePurpose purpose) {
+        List<StoredFile> files = (purpose != null)
+                ? storedFileRepository.findByOwnerIdAndPurpose(ownerId, purpose)
+                : storedFileRepository.findByOwnerIdOrderByCreatedAtDesc(ownerId);
+        return files.stream()
+                .map(this::mapToFileUploadResponse)
+                .toList();
     }
 
     @Transactional
@@ -87,10 +96,25 @@ public class FileService {
         StoredFile stored = storedFileRepository.findById(fileId)
                 .orElseThrow(() -> new ResourceNotFoundException("File not found"));
 
-        // Only owner or ADMIN can download; everyone else gets 404 (not 403)
         boolean isOwner = stored.getOwnerId().equals(requester.getId());
         boolean isAdmin = requester.getRole() == UserRole.ADMIN;
-        if (!isOwner && !isAdmin) {
+
+        // An assigned DOCTOR with a PENDING confirmation can download that prescription's files (purpose PRESCRIPTION only, never NIC)
+        boolean isAssignedDoctor = false;
+        if (requester.getRole() == UserRole.DOCTOR && stored.getPurpose() == FilePurpose.PRESCRIPTION) {
+            Optional<PrescriptionFile> pFile = prescriptionFileRepository.findByFileId(fileId);
+            if (pFile.isPresent()) {
+                UUID prescriptionId = pFile.get().getPrescription().getId();
+                isAssignedDoctor = doctorConfirmationRepository.existsByTargetTypeAndTargetIdAndDoctorIdAndStatus(
+                        DoctorConfirmationTargetType.PRESCRIPTION,
+                        prescriptionId,
+                        requester.getId(),
+                        DoctorConfirmationStatus.PENDING
+                );
+            }
+        }
+
+        if (!isOwner && !isAdmin && !isAssignedDoctor) {
             throw new ResourceNotFoundException("File not found");
         }
 
@@ -108,6 +132,17 @@ public class FileService {
         }
 
         return new FileDownloadData(plaintext, stored.getContentType(), stored.getOriginalName());
+    }
+
+    public FileUploadResponse mapToFileUploadResponse(StoredFile stored) {
+        return FileUploadResponse.builder()
+                .id(stored.getId())
+                .purpose(stored.getPurpose())
+                .originalName(stored.getOriginalName())
+                .contentType(stored.getContentType())
+                .sizeBytes(stored.getSizeBytes())
+                .createdAt(stored.getCreatedAt())
+                .build();
     }
 
     // ── Validation helpers ────────────────────────────────────────────────────

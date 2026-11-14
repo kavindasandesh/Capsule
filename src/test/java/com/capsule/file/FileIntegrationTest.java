@@ -79,6 +79,12 @@ class FileIntegrationTest {
     @Autowired
     private AuditLogRepository auditLogRepository;
 
+    @Autowired
+    private com.capsule.repository.DoctorConfirmationRepository doctorConfirmationRepository;
+
+    @Autowired
+    private org.springframework.jdbc.core.JdbcTemplate jdbcTemplate;
+
     private static final byte[] VALID_JPEG = new byte[]{(byte) 0xFF, (byte) 0xD8, (byte) 0xFF, (byte) 0xE0, 0x00, 0x10, 0x4A, 0x46};
     private static final byte[] VALID_PNG  = new byte[]{(byte) 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A};
     private static final byte[] VALID_PDF  = "%PDF-1.4\n1 0 obj\n<<>>\nendobj\ntrailer\n<<>>\n%%EOF".getBytes();
@@ -91,10 +97,17 @@ class FileIntegrationTest {
                     .fullName("User " + role)
                     .role(role)
                     .donorType(role == UserRole.DONOR ? DonorType.INDIVIDUAL : null)
+                    .doctorCouncilRegNo(role == UserRole.DOCTOR ? "SLMC-12345" : null)
                     .build();
             mockMvc.perform(post("/api/v1/auth/register")
                     .contentType(MediaType.APPLICATION_JSON)
                     .content(objectMapper.writeValueAsString(reg)));
+
+            if (role == UserRole.DOCTOR) {
+                User user = userRepository.findByEmail(email).orElseThrow();
+                user.setVerificationStatus(com.capsule.domain.VerificationStatus.APPROVED);
+                userRepository.save(user);
+            }
         }
         LoginRequest login = LoginRequest.builder().email(email).password(password).build();
         MvcResult res = mockMvc.perform(post("/api/v1/auth/login")
@@ -386,5 +399,120 @@ class FileIntegrationTest {
 
         int newAuditCount = auditLogRepository.findByEntityTypeAndEntityIdOrderByCreatedAtDesc("stored_files", UUID.fromString(fileId)).size();
         assertThat(newAuditCount).isEqualTo(initialAuditCount + 1);
+    }
+
+    @Test
+    @DisplayName("An assigned DOCTOR with a PENDING confirmation can download that prescription's files")
+    void shouldAllowAssignedDoctorWithPendingConfirmationToDownloadPrescriptionFile() throws Exception {
+        String patientToken = getAuthToken("patient_doc_dl@capsule.lk", "StrongPass123!", UserRole.PATIENT);
+        User patient = userRepository.findByEmail("patient_doc_dl@capsule.lk").orElseThrow();
+
+        // 1. Patient uploads prescription file
+        MockMultipartFile file = new MockMultipartFile("file", "rx_doc.pdf", "application/pdf", VALID_PDF);
+        MvcResult upResult = mockMvc.perform(multipart("/api/v1/files")
+                        .file(file)
+                        .param("purpose", "PRESCRIPTION")
+                        .header("Authorization", "Bearer " + patientToken))
+                .andExpect(status().isCreated())
+                .andReturn();
+        UUID fileId = UUID.fromString(objectMapper.readValue(upResult.getResponse().getContentAsString(), Map.class).get("id").toString());
+
+        // 2. Setup prescription and pending confirmation for doctor
+        String doctorToken = getAuthToken("dr_assigned_dl@capsule.lk", "StrongPass123!", UserRole.DOCTOR);
+        User doctor = userRepository.findByEmail("dr_assigned_dl@capsule.lk").orElseThrow();
+        User admin = userRepository.findByEmail("system_admin@capsule.lk").orElseThrow();
+
+        UUID prescId = UUID.randomUUID();
+        jdbcTemplate.update("INSERT INTO prescriptions (id, patient_id, status, issued_date, valid_until) VALUES (?, ?, 'PENDING', CURRENT_DATE, CURRENT_DATE + 30)", prescId, patient.getId());
+        jdbcTemplate.update("INSERT INTO prescription_files (id, prescription_id, file_id) VALUES (?, ?, ?)", UUID.randomUUID(), prescId, fileId);
+        jdbcTemplate.update("INSERT INTO doctor_confirmations (id, target_type, target_id, requested_by, doctor_id, status) VALUES (?, 'PRESCRIPTION', ?, ?, ?, 'PENDING')",
+                UUID.randomUUID(), prescId, admin.getId(), doctor.getId());
+
+        // 3. Assigned doctor downloads prescription file -> 200 OK
+        mockMvc.perform(get("/api/v1/files/" + fileId)
+                        .header("Authorization", "Bearer " + doctorToken))
+                .andExpect(status().isOk())
+                .andExpect(content().bytes(VALID_PDF));
+    }
+
+    @Test
+    @DisplayName("An assigned DOCTOR cannot download non-prescription files (e.g. NIC) and receives 404")
+    void shouldRejectAssignedDoctorFromDownloadingNicFileWith404() throws Exception {
+        String patientToken = getAuthToken("patient_doc_nic@capsule.lk", "StrongPass123!", UserRole.PATIENT);
+        User patient = userRepository.findByEmail("patient_doc_nic@capsule.lk").orElseThrow();
+
+        // 1. Patient uploads NIC file
+        MockMultipartFile nicFile = new MockMultipartFile("file", "nic.png", "image/png", VALID_PNG);
+        MvcResult nicUp = mockMvc.perform(multipart("/api/v1/files")
+                        .file(nicFile)
+                        .param("purpose", "NIC")
+                        .header("Authorization", "Bearer " + patientToken))
+                .andExpect(status().isCreated())
+                .andReturn();
+        UUID nicFileId = UUID.fromString(objectMapper.readValue(nicUp.getResponse().getContentAsString(), Map.class).get("id").toString());
+
+        // 2. Setup prescription with doctor confirmation
+        String doctorToken = getAuthToken("dr_assigned_nic@capsule.lk", "StrongPass123!", UserRole.DOCTOR);
+        User doctor = userRepository.findByEmail("dr_assigned_nic@capsule.lk").orElseThrow();
+        User admin = userRepository.findByEmail("system_admin@capsule.lk").orElseThrow();
+
+        UUID prescId = UUID.randomUUID();
+        jdbcTemplate.update("INSERT INTO prescriptions (id, patient_id, status, issued_date, valid_until) VALUES (?, ?, 'PENDING', CURRENT_DATE, CURRENT_DATE + 30)", prescId, patient.getId());
+        jdbcTemplate.update("INSERT INTO doctor_confirmations (id, target_type, target_id, requested_by, doctor_id, status) VALUES (?, 'PRESCRIPTION', ?, ?, ?, 'PENDING')",
+                UUID.randomUUID(), prescId, admin.getId(), doctor.getId());
+
+        // 3. Assigned doctor attempts to download NIC file -> 404
+        mockMvc.perform(get("/api/v1/files/" + nicFileId)
+                        .header("Authorization", "Bearer " + doctorToken))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    @DisplayName("An unassigned DOCTOR receives 404 when attempting to download prescription files")
+    void shouldRejectUnassignedDoctorFromDownloadingPrescriptionFileWith404() throws Exception {
+        String patientToken = getAuthToken("patient_unassigned_dl@capsule.lk", "StrongPass123!", UserRole.PATIENT);
+
+        MockMultipartFile file = new MockMultipartFile("file", "rx_unassigned.pdf", "application/pdf", VALID_PDF);
+        MvcResult upResult = mockMvc.perform(multipart("/api/v1/files")
+                        .file(file)
+                        .param("purpose", "PRESCRIPTION")
+                        .header("Authorization", "Bearer " + patientToken))
+                .andExpect(status().isCreated())
+                .andReturn();
+        UUID fileId = UUID.fromString(objectMapper.readValue(upResult.getResponse().getContentAsString(), Map.class).get("id").toString());
+
+        String otherDoctorToken = getAuthToken("dr_other_unassigned@capsule.lk", "StrongPass123!", UserRole.DOCTOR);
+
+        mockMvc.perform(get("/api/v1/files/" + fileId)
+                        .header("Authorization", "Bearer " + otherDoctorToken))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    @DisplayName("Users can list their own files via GET /api/v1/files/mine with optional purpose filter")
+    void shouldAllowUserToListTheirOwnFilesWithOptionalPurposeFilter() throws Exception {
+        String patientToken = getAuthToken("patient_mine_list@capsule.lk", "StrongPass123!", UserRole.PATIENT);
+
+        MockMultipartFile f1 = new MockMultipartFile("file", "nic.png", "image/png", VALID_PNG);
+        mockMvc.perform(multipart("/api/v1/files").file(f1).param("purpose", "NIC").header("Authorization", "Bearer " + patientToken))
+                .andExpect(status().isCreated());
+
+        MockMultipartFile f2 = new MockMultipartFile("file", "rx.pdf", "application/pdf", VALID_PDF);
+        mockMvc.perform(multipart("/api/v1/files").file(f2).param("purpose", "PRESCRIPTION").header("Authorization", "Bearer " + patientToken))
+                .andExpect(status().isCreated());
+
+        // All mine
+        mockMvc.perform(get("/api/v1/files/mine")
+                        .header("Authorization", "Bearer " + patientToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$").isArray())
+                .andExpect(jsonPath("$.length()").value(2));
+
+        // Filtered by purpose=NIC
+        mockMvc.perform(get("/api/v1/files/mine?purpose=NIC")
+                        .header("Authorization", "Bearer " + patientToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].purpose").value("NIC"));
     }
 }

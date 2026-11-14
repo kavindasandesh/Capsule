@@ -130,3 +130,31 @@ This file records every assumption made during implementation. Review and update
 
 43. **Orphaned File Storage Cleanup**:
     Uploaded files that are not subsequently attached to any prescription or listing are considered orphans. A scheduled background cleanup job to periodically prune unattached stored files older than a retention threshold is documented as a future maintenance task.
+
+44. **Special-Risk Listing Verification (Class D)**:
+    Listings for medicines categorized under handling class D (special-risk oral medicines, e.g. teratogenic agents like lenalidomide) must have `special_risk_verified = true` confirmed by an administrator before the listing can transition to `APPROVED`. Attempting to approve a Class D listing without prior or concurrent special-risk verification is rejected with HTTP 400.
+
+45. **Transactional Audit Logging for Admin Mutations**:
+    All administrative mutation endpoints (approvals, rejections, user blocks/unblocks, catalog mutations, and doctor confirmation requests) record immutable entries in the `audit_logs` table within the same database transaction in the service layer. The audit entry details are strictly sanitized to include only relevant entity/user IDs, the action name, and decision rationale (never full request bodies, credentials, tokens, or raw NIC identifiers). If the audit insert fails, the active database transaction is rolled back completely.
+
+46. **Doctor Confirmation Polymorphic Targets and Lifecycle**:
+    The `doctor_confirmations` entity supports polymorphic targets (`PRESCRIPTION` and `CLAIM`). When an administrator requires clinical validation for an ambiguous prescription or claim, a confirmation is routed to a verified `DOCTOR`. The assigned doctor can review the details, inspect associated files, and either confirm or reject the request with clinical rationale.
+
+47. **User Verification Document Pre-requisites**:
+    Administrative approval of user accounts requires verified supporting documents: any user approval requires at least one uploaded document with `purpose = NIC`. In addition, donors registered with `donor_type = PHARMACY` must also have at least one uploaded document with `purpose = PHARMACY_LICENSE` before administrative approval is permitted (HTTP 400 if missing).
+
+48. **Mandatory Non-Blank Administrative Rejection Reasons**:
+    Rejection of users, prescriptions, and donor listings strictly requires a non-blank decision rationale provided in the request body (`reason`). The sanitized rationale is permanently stored in the respective table's `rejection_reason` column and recorded in the audit trail.
+
+49. **Administrative Self and Peer Blocking Safeguards & Token Revocation**:
+    An administrator cannot block their own account or another account holding the `ADMIN` role (HTTP 400). Blocking any user immediately revokes and purges all active refresh tokens associated with that user account.
+
+50. **Clinical Document Access for Assigned Doctors**:
+    A verified `DOCTOR` who is assigned a pending confirmation request for a prescription is granted read access to stream that specific prescription's attached documents (strictly restricted to `purpose = PRESCRIPTION`). Access to non-prescription documents (such as patient NIC files) or access by any other unassigned practitioner is denied with HTTP 404 to avoid information disclosure.
+
+51. **Approved Listing Modification Lifecycle**:
+    Once a listing is `APPROVED`, modifications to critical medical or inventory attributes (`expiry_date`, `batch_number`, `strength_value`, `strength_unit`, `strength_label`, `dosage_form`, or `quantity_total`) immediately reset the listing status to `PENDING` and clear prior verification metadata (`verified_by`, `verified_at`, and Class D `special_risk_verified` metadata), requiring re-verification by an administrator. Editing any listing while `quantity_reserved > 0` is prohibited and rejected with HTTP 409 Conflict.
+
+52. **Doctor Confirmation Constraints & Prescription Approval Gating**:
+    Doctor confirmations can only be assigned to approved medical practitioners (`role = DOCTOR` and `verification_status = APPROVED`). An administrator cannot approve a prescription while a confirmation for that prescription remains `PENDING` (HTTP 409 Conflict). Submitting duplicate pending confirmation requests for the same target and practitioner is rejected with HTTP 409 Conflict.
+

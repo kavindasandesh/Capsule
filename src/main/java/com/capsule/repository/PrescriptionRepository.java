@@ -15,4 +15,6 @@ public interface PrescriptionRepository extends JpaRepository<Prescription, UUID
     Page<Prescription> findByPatientIdOrderByCreatedAtDesc(UUID patientId, Pageable pageable);
 
     Optional<Prescription> findByIdAndPatientId(UUID id, UUID patientId);
+
+    Page<Prescription> findByStatusOrderByCreatedAtDesc(String status, Pageable pageable);
 }

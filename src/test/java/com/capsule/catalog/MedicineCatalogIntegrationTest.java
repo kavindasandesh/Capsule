@@ -369,4 +369,26 @@ class MedicineCatalogIntegrationTest {
                         .header("Authorization", "Bearer " + patientToken))
                 .andExpect(status().isForbidden());
     }
+
+    @Test
+    @DisplayName("Public catalog supports category filter")
+    void shouldFilterCatalogByCategory() throws Exception {
+        String token = getAuthToken("cat_filter_test@capsule.lk", "StrongPass123!", UserRole.PATIENT);
+
+        // Filter by Oncology -> 44 items
+        mockMvc.perform(get("/api/v1/catalog")
+                        .param("category", "Oncology")
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(44))
+                .andExpect(jsonPath("$.content[0].category").value("Oncology"));
+
+        // Filter by Cardiovascular -> 21 items
+        mockMvc.perform(get("/api/v1/catalog")
+                        .param("category", "Cardiovascular")
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(21))
+                .andExpect(jsonPath("$.content[0].category").value("Cardiovascular"));
+    }
 }

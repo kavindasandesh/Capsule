@@ -178,7 +178,7 @@ public class PrescriptionService {
                 .build();
     }
 
-    private PrescriptionResponse mapToResponse(Prescription p) {
+    public PrescriptionResponse mapToResponse(Prescription p) {
         List<UUID> fileIds = p.getFiles().stream().map(PrescriptionFile::getFileId).toList();
 
         List<PrescriptionItemResponse> itemResponses = p.getItems().stream().map(item -> {
@@ -205,6 +205,8 @@ public class PrescriptionService {
                 .issuedDate(p.getIssuedDate())
                 .validUntil(p.getValidUntil())
                 .urgent(p.isUrgent())
+                .verifiedBy(p.getVerifiedBy())
+                .verifiedAt(p.getVerifiedAt())
                 .fileIds(fileIds)
                 .items(itemResponses)
                 .createdAt(p.getCreatedAt())

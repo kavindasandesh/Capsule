@@ -25,6 +25,8 @@ public class PrescriptionResponse {
     private LocalDate issuedDate;
     private LocalDate validUntil;
     private boolean urgent;
+    private UUID verifiedBy;
+    private Instant verifiedAt;
     private List<UUID> fileIds;
     private List<PrescriptionItemResponse> items;
     private Instant createdAt;

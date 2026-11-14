@@ -47,6 +47,16 @@ public class FileController {
         return ResponseEntity.status(201).body(response);
     }
 
+    @GetMapping("/mine")
+    @PreAuthorize("isAuthenticated()")
+    @Operation(summary = "List current user's files", description = "Retrieve list of files uploaded by the authenticated user, optionally filtered by purpose")
+    public ResponseEntity<java.util.List<FileUploadResponse>> getMyFiles(
+            @RequestParam(required = false) FilePurpose purpose,
+            @AuthenticationPrincipal UserPrincipal principal) {
+        java.util.List<FileUploadResponse> responses = fileService.getMyFiles(principal.getId(), purpose);
+        return ResponseEntity.ok(responses);
+    }
+
     @GetMapping("/{id}")
     @PreAuthorize("isAuthenticated()")
     @Operation(summary = "Download a file",
