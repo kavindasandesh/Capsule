@@ -56,4 +56,22 @@ public class Claim extends BaseAuditableEntity {
 
     @Column(name = "donor_confirmed_at")
     private Instant donorConfirmedAt;
+
+    @Column(name = "issue_reason", columnDefinition = "TEXT")
+    private String issueReason;
+
+    @Column(name = "issue_reported_by")
+    private UUID issueReportedBy;
+
+    @Column(name = "issue_reported_at")
+    private Instant issueReportedAt;
+
+    @Column(name = "cancel_reason", columnDefinition = "TEXT")
+    private String cancelReason;
+
+    @Column(name = "cancelled_by")
+    private UUID cancelledBy;
+
+    @Column(name = "cancelled_at")
+    private Instant cancelledAt;
 }

@@ -167,6 +167,12 @@ erDiagram
         text handover_note
         timestamptz patient_confirmed_at
         timestamptz donor_confirmed_at
+        text issue_reason
+        uuid issue_reported_by FK
+        timestamptz issue_reported_at
+        text cancel_reason
+        uuid cancelled_by FK
+        timestamptz cancelled_at
         timestamptz created_at
         timestamptz updated_at
     }

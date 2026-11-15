@@ -7,7 +7,6 @@ import com.capsule.dto.DonorClaimResponse;
 import com.capsule.dto.PageResponse;
 import com.capsule.exception.BadRequestException;
 import com.capsule.exception.ConflictException;
-import com.capsule.exception.ForbiddenException;
 import com.capsule.exception.ResourceNotFoundException;
 import com.capsule.repository.ClaimRepository;
 import com.capsule.repository.ListingRepository;
@@ -16,6 +15,7 @@ import com.capsule.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
@@ -23,6 +23,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
@@ -31,7 +32,7 @@ import java.util.UUID;
 @RequiredArgsConstructor
 public class ClaimService {
 
-    @Value("${capsule.matching.handover-buffer-days:14}")
+    @Value("${capsule.listing.handover-buffer-days:${capsule.matching.handover-buffer-days:14}}")
     private int handoverBufferDays;
 
     private final ClaimRepository claimRepository;
@@ -44,7 +45,8 @@ public class ClaimService {
             ClaimStatus.REQUESTED,
             ClaimStatus.ADMIN_APPROVED,
             ClaimStatus.HANDOVER_ARRANGED,
-            ClaimStatus.COMPLETED
+            ClaimStatus.COMPLETED,
+            ClaimStatus.ISSUE_REPORTED
     );
 
     public static final List<ClaimStatus> BLOCKING_STATUSES = List.of(
@@ -60,11 +62,11 @@ public class ClaimService {
                 .orElseThrow(() -> new ResourceNotFoundException("Patient not found: " + patientId));
 
         if (patient.isBlocked()) {
-            throw new ForbiddenException("Blocked accounts cannot create claims");
+            throw new BadRequestException("Blocked accounts cannot create claims");
         }
 
         if (patient.getVerificationStatus() != VerificationStatus.APPROVED) {
-            throw new ForbiddenException("Only approved patient accounts can create claims");
+            throw new BadRequestException("Only approved patient accounts can create claims");
         }
 
         PrescriptionItem item = prescriptionItemRepository.findById(request.getPrescriptionItemId())
@@ -72,7 +74,7 @@ public class ClaimService {
 
         Prescription prescription = item.getPrescription();
         if (!prescription.getPatientId().equals(patientId)) {
-            throw new ForbiddenException("Cannot claim against a prescription that does not belong to you");
+            throw new ResourceNotFoundException("Prescription item does not belong to you");
         }
 
         if (!"APPROVED".equalsIgnoreCase(prescription.getStatus())) {
@@ -86,6 +88,11 @@ public class ClaimService {
         Listing listing = listingRepository.findById(request.getListingId())
                 .orElseThrow(() -> new ResourceNotFoundException("Listing not found: " + request.getListingId()));
 
+        // Self-claim check
+        if (listing.getDonor().getId().equals(patientId)) {
+            throw new BadRequestException("Cannot claim your own medicine listing");
+        }
+
         if (listing.getStatus() != ListingStatus.APPROVED) {
             throw new BadRequestException("Listing is not available for claiming (status: " + listing.getStatus() + ")");
         }
@@ -94,9 +101,8 @@ public class ClaimService {
             throw new BadRequestException("Listing donor account is currently suspended");
         }
 
-        // Self-claim prevention (Assumption 23)
-        if (listing.getDonor().getId().equals(patientId)) {
-            throw new BadRequestException("Cannot claim your own medicine listing");
+        if (listing.getDonor().getVerificationStatus() != VerificationStatus.APPROVED) {
+            throw new BadRequestException("Listing donor is not approved");
         }
 
         LocalDate minExpiry = LocalDate.now().plusDays(handoverBufferDays);
@@ -104,53 +110,82 @@ public class ClaimService {
             throw new BadRequestException("Listing expiry date does not meet the minimum handover buffer requirement");
         }
 
-        if (listing.getQuantityAvailable() < request.getQuantityRequested()) {
-            throw new BadRequestException("Requested quantity (" + request.getQuantityRequested() +
-                    ") exceeds available listing quantity (" + listing.getQuantityAvailable() + ")");
+        // Matching catalog, dosage form, quantity unit, and strength
+        if (!listing.getCatalog().getId().equals(item.getCatalogId())) {
+            throw new BadRequestException("Listing medicine does not match prescription item");
         }
 
-        // Check duplicate active claim (Assumption 19)
-        boolean hasDuplicate = claimRepository.existsByPrescriptionItemIdAndListingIdAndStatusIn(
-                item.getId(), listing.getId(), BLOCKING_STATUSES);
-        if (hasDuplicate) {
-            throw new ConflictException("An active claim already exists for this prescription item and listing");
+        if (listing.getDosageForm() != item.getDosageForm()) {
+            throw new BadRequestException("Listing dosage form does not match prescription item");
         }
 
-        // Check remaining prescribed quantity (Assumption 19)
+        if (listing.getQuantityUnit() != item.getQuantityUnit()) {
+            throw new BadRequestException("Listing quantity unit does not match prescription item");
+        }
+
+        if (!strengthMatches(item, listing)) {
+            throw new BadRequestException("Listing medicine strength does not match prescription item");
+        }
+
+        int unreserved = listing.getQuantityAvailable();
+        if (unreserved < 1) {
+            throw new BadRequestException("Listing has no unreserved quantity remaining");
+        }
+
         int alreadyClaimed = claimRepository.sumClaimedQuantityByPrescriptionItem(item.getId(), COUNTING_STATUSES);
-        int remainingPrescribed = item.getQuantity() - alreadyClaimed;
-        if (request.getQuantityRequested() > remainingPrescribed) {
-            throw new BadRequestException("Requested quantity " + request.getQuantityRequested() +
-                    " exceeds remaining prescribed quantity (" + remainingPrescribed + ")");
+        int remainingNeeded = item.getQuantity() - alreadyClaimed;
+        if (remainingNeeded <= 0) {
+            throw new BadRequestException("Prescription item has already been fully claimed");
+        }
+
+        int requested = request.getQuantityRequested();
+        if (requested < 1) {
+            throw new BadRequestException("Requested quantity must be at least 1");
+        }
+
+        int maxClaimable = Math.min(unreserved, remainingNeeded);
+        if (requested > maxClaimable) {
+            throw new BadRequestException("Requested quantity (" + requested + ") exceeds maximum claimable quantity (" + maxClaimable + ")");
+        }
+
+        // Check active duplicate
+        if (claimRepository.existsByPrescriptionItemIdAndListingIdAndStatusIn(item.getId(), listing.getId(), BLOCKING_STATUSES)) {
+            throw new ConflictException("An active claim already exists for this prescription item and listing");
         }
 
         Claim claim = Claim.builder()
                 .prescriptionItem(item)
                 .listing(listing)
                 .patient(patient)
-                .quantityRequested(request.getQuantityRequested())
+                .quantityRequested(requested)
                 .status(ClaimStatus.REQUESTED)
                 .build();
 
-        Claim saved = claimRepository.save(claim);
-        log.info("Claim created: id={} for item={} listing={} patient={}",
-                saved.getId(), item.getId(), listing.getId(), patientId);
+        Claim saved;
+        try {
+            saved = claimRepository.saveAndFlush(claim);
+        } catch (DataIntegrityViolationException ex) {
+            throw new ConflictException("An active claim already exists for this prescription item and listing");
+        }
 
-        // Notify donor of new claim request
-        notificationService.notifyUser(
+        // Notify donor of incoming request (patient shown as alias only, zero PII)
+        notificationService.create(
                 listing.getDonor().getId(),
-                "New Medicine Claim Request",
-                "A patient requested a claim for " + request.getQuantityRequested() + " " +
-                        listing.getQuantityUnit() + " of " + listing.getCatalog().getDisplayName() + ".",
                 "CLAIM_REQUESTED",
+                "New Medicine Request",
+                "Patient " + patient.getPublicAlias() + " requested " + requested + " " + listing.getQuantityUnit() +
+                        " of " + listing.getCatalog().getDisplayName() + ".",
                 saved.getId()
         );
+
+        log.info("Claim created: id={}, patient={}, listing={}, qty={}",
+                saved.getId(), patient.getPublicAlias(), listing.getId(), requested);
 
         return mapToResponse(saved);
     }
 
     @Transactional
-    public ClaimResponse cancelClaim(UUID claimId, UUID patientId) {
+    public ClaimResponse cancelClaim(UUID claimId, UUID patientId, String reason) {
         Claim claim = claimRepository.findById(claimId)
                 .orElseThrow(() -> new ResourceNotFoundException("Claim not found: " + claimId));
 
@@ -158,147 +193,178 @@ public class ClaimService {
             throw new ResourceNotFoundException("Claim not found: " + claimId);
         }
 
-        if (claim.getStatus() == ClaimStatus.COMPLETED || claim.getStatus() == ClaimStatus.CANCELLED) {
-            throw new BadRequestException("Claim is already finalized with status: " + claim.getStatus());
+        if (claim.getStatus() != ClaimStatus.REQUESTED &&
+            claim.getStatus() != ClaimStatus.ADMIN_APPROVED &&
+            claim.getStatus() != ClaimStatus.HANDOVER_ARRANGED) {
+            throw new BadRequestException("Claim cannot be cancelled from current status: " + claim.getStatus());
         }
 
-        // Release quantity_reserved only if claim had reached ADMIN_APPROVED or HANDOVER_ARRANGED (Assumption 20)
+        // If reserved, release quantity
         if (claim.getStatus() == ClaimStatus.ADMIN_APPROVED || claim.getStatus() == ClaimStatus.HANDOVER_ARRANGED) {
-            Listing listing = claim.getListing();
-            listing.setQuantityReserved(Math.max(0, listing.getQuantityReserved() - claim.getQuantityRequested()));
-            if (listing.getStatus() == ListingStatus.RESERVED && listing.getQuantityAvailable() > 0) {
+            Listing listing = listingRepository.findByIdWithPessimisticLock(claim.getListing().getId())
+                    .orElseThrow(() -> new ResourceNotFoundException("Listing not found: " + claim.getListing().getId()));
+
+            listing.setQuantityReserved(listing.getQuantityReserved() - claim.getQuantityRequested());
+            if (listing.getStatus() == ListingStatus.RESERVED &&
+                    listing.getQuantityAvailable() > 0 &&
+                    listing.getExpiryDate().isAfter(LocalDate.now())) {
                 listing.setStatus(ListingStatus.APPROVED);
             }
             listingRepository.save(listing);
         }
 
+        String cancelReason = (reason != null && !reason.trim().isBlank()) ? reason.trim() : "Cancelled by patient";
         claim.setStatus(ClaimStatus.CANCELLED);
+        claim.setCancelReason(cancelReason);
+        claim.setCancelledBy(patientId);
+        claim.setCancelledAt(Instant.now());
+
         Claim saved = claimRepository.save(claim);
 
-        notificationService.notifyUser(
+        // Notify donor
+        notificationService.create(
                 claim.getListing().getDonor().getId(),
-                "Claim Cancelled",
-                "The patient cancelled the claim for " + claim.getListing().getCatalog().getDisplayName() + ".",
                 "CLAIM_CANCELLED",
-                claim.getId()
+                "Claim Cancelled",
+                "Claim for " + claim.getListing().getCatalog().getDisplayName() + " by patient " +
+                        claim.getPatient().getPublicAlias() + " was cancelled.",
+                saved.getId()
         );
 
+        log.info("Claim cancelled: id={} by patient={}", claimId, patientId);
         return mapToResponse(saved);
     }
 
     @Transactional
-    public ClaimResponse confirmReceipt(UUID claimId, UUID patientId) {
-        Claim claim = claimRepository.findById(claimId)
+    public ClaimResponse confirmHandoverByParty(UUID claimId, UUID userId) {
+        Claim claim = claimRepository.findByIdWithPessimisticLock(claimId)
                 .orElseThrow(() -> new ResourceNotFoundException("Claim not found: " + claimId));
 
-        if (!claim.getPatient().getId().equals(patientId)) {
+        boolean isPatient = claim.getPatient().getId().equals(userId);
+        boolean isDonor = claim.getListing().getDonor().getId().equals(userId);
+
+        if (!isPatient && !isDonor) {
             throw new ResourceNotFoundException("Claim not found: " + claimId);
         }
 
         if (claim.getStatus() != ClaimStatus.HANDOVER_ARRANGED) {
-            throw new BadRequestException("Receipt cannot be confirmed in status: " + claim.getStatus());
+            throw new BadRequestException("Handover confirmation is only allowed when status is HANDOVER_ARRANGED (current: " + claim.getStatus() + ")");
         }
 
-        claim.setPatientConfirmedAt(Instant.now());
-
-        if (claim.getDonorConfirmedAt() != null) {
-            finalizeCompletion(claim);
+        Instant now = Instant.now();
+        if (isPatient) {
+            if (claim.getPatientConfirmedAt() == null) {
+                claim.setPatientConfirmedAt(now);
+                notificationService.create(
+                        claim.getListing().getDonor().getId(),
+                        "HANDOVER_CONFIRMED_BY_OTHER",
+                        "Patient Confirmed Receipt",
+                        "Patient " + claim.getPatient().getPublicAlias() + " has confirmed receipt of the medicine.",
+                        claim.getId()
+                );
+            }
+        } else {
+            if (claim.getDonorConfirmedAt() == null) {
+                claim.setDonorConfirmedAt(now);
+                notificationService.create(
+                        claim.getPatient().getId(),
+                        "HANDOVER_CONFIRMED_BY_OTHER",
+                        "Donor Confirmed Handover",
+                        "The donor has confirmed the handover of your medicine.",
+                        claim.getId()
+                );
+            }
         }
 
-        return mapToResponse(claimRepository.save(claim));
+        // When both confirmations exist, complete the handover
+        if (claim.getPatientConfirmedAt() != null && claim.getDonorConfirmedAt() != null) {
+            Listing listing = listingRepository.findByIdWithPessimisticLock(claim.getListing().getId())
+                    .orElseThrow(() -> new ResourceNotFoundException("Listing not found: " + claim.getListing().getId()));
+
+            claim.setStatus(ClaimStatus.COMPLETED);
+            listing.setQuantityReserved(listing.getQuantityReserved() - claim.getQuantityRequested());
+            listing.setQuantityHandedOver(listing.getQuantityHandedOver() + claim.getQuantityRequested());
+
+            if (listing.getQuantityHandedOver() == listing.getQuantityTotal()) {
+                listing.setStatus(ListingStatus.COMPLETED);
+            } else if (listing.getStatus() == ListingStatus.RESERVED &&
+                    listing.getQuantityAvailable() > 0 &&
+                    listing.getExpiryDate().isAfter(LocalDate.now())) {
+                listing.setStatus(ListingStatus.APPROVED);
+            }
+            listingRepository.save(listing);
+
+            notificationService.create(
+                    claim.getPatient().getId(),
+                    "CLAIM_COMPLETED",
+                    "Medicine Handover Completed",
+                    "Handover of " + claim.getListing().getCatalog().getDisplayName() + " has completed successfully.",
+                    claim.getId()
+            );
+
+            notificationService.create(
+                    listing.getDonor().getId(),
+                    "CLAIM_COMPLETED",
+                    "Donation Handover Completed",
+                    "Handover of " + claim.getQuantityRequested() + " " + listing.getQuantityUnit() +
+                            " of " + listing.getCatalog().getDisplayName() + " has completed successfully.",
+                    claim.getId()
+            );
+        }
+
+        Claim saved = claimRepository.save(claim);
+        return mapToResponse(saved);
     }
 
     @Transactional
-    public DonorClaimResponse confirmHandover(UUID claimId, UUID donorId) {
+    public ClaimResponse reportIssue(UUID claimId, String reason, UUID userId) {
+        if (reason == null || reason.trim().isBlank()) {
+            throw new BadRequestException("Issue reason cannot be blank");
+        }
+
         Claim claim = claimRepository.findById(claimId)
                 .orElseThrow(() -> new ResourceNotFoundException("Claim not found: " + claimId));
 
-        if (!claim.getListing().getDonor().getId().equals(donorId)) {
+        boolean isPatient = claim.getPatient().getId().equals(userId);
+        boolean isDonor = claim.getListing().getDonor().getId().equals(userId);
+
+        if (!isPatient && !isDonor) {
             throw new ResourceNotFoundException("Claim not found: " + claimId);
         }
 
-        if (claim.getStatus() != ClaimStatus.HANDOVER_ARRANGED) {
-            throw new BadRequestException("Handover cannot be confirmed in status: " + claim.getStatus());
-        }
-
-        claim.setDonorConfirmedAt(Instant.now());
-
-        if (claim.getPatientConfirmedAt() != null) {
-            finalizeCompletion(claim);
-        }
-
-        return mapToDonorResponse(claimRepository.save(claim));
-    }
-
-    @Transactional
-    public ClaimResponse reportIssue(UUID claimId, String issueNote, User user) {
-        Claim claim = claimRepository.findById(claimId)
-                .orElseThrow(() -> new ResourceNotFoundException("Claim not found: " + claimId));
-
-        boolean isPatient = claim.getPatient().getId().equals(user.getId());
-        boolean isDonor = claim.getListing().getDonor().getId().equals(user.getId());
-
-        if (!isPatient && !isDonor && user.getRole() != UserRole.ADMIN) {
-            throw new ResourceNotFoundException("Claim not found: " + claimId);
-        }
-
-        if (claim.getStatus() != ClaimStatus.HANDOVER_ARRANGED) {
-            throw new BadRequestException("Issue can only be reported after handover is arranged (current status: " + claim.getStatus() + ")");
+        if (claim.getStatus() != ClaimStatus.ADMIN_APPROVED && claim.getStatus() != ClaimStatus.HANDOVER_ARRANGED) {
+            throw new BadRequestException("Issues can only be reported from ADMIN_APPROVED or HANDOVER_ARRANGED (current: " + claim.getStatus() + ")");
         }
 
         claim.setStatus(ClaimStatus.ISSUE_REPORTED);
-        String updatedNote = (claim.getHandoverNote() != null ? claim.getHandoverNote() + "\n" : "") +
-                "[ISSUE REPORTED by " + user.getRole() + "]: " + issueNote;
-        claim.setHandoverNote(updatedNote);
+        claim.setIssueReason(reason.trim());
+        claim.setIssueReportedBy(userId);
+        claim.setIssueReportedAt(Instant.now());
 
         Claim saved = claimRepository.save(claim);
 
-        // Notify the other party
+        // Notify other party
         UUID otherUserId = isPatient ? claim.getListing().getDonor().getId() : claim.getPatient().getId();
-        notificationService.notifyUser(
+        String messageToOther = isPatient ?
+                "An issue was reported by patient " + claim.getPatient().getPublicAlias() + ": " + reason.trim() :
+                "An issue was reported by the donor: " + reason.trim();
+
+        notificationService.create(
                 otherUserId,
-                "Handover Issue Reported",
-                "An issue was reported during medicine handover: " + issueNote,
-                "ISSUE_REPORTED",
-                claim.getId()
+                "CLAIM_ISSUE_REPORTED",
+                "Issue Reported on Claim",
+                messageToOther,
+                saved.getId()
         );
 
+        log.info("Issue reported on claim {} by user {}: {}", claimId, userId, reason);
         return mapToResponse(saved);
     }
 
-    private void finalizeCompletion(Claim claim) {
-        claim.setStatus(ClaimStatus.COMPLETED);
-
-        Listing listing = claim.getListing();
-        listing.setQuantityReserved(Math.max(0, listing.getQuantityReserved() - claim.getQuantityRequested()));
-        listing.setQuantityHandedOver(listing.getQuantityHandedOver() + claim.getQuantityRequested());
-
-        if (listing.getQuantityHandedOver() == listing.getQuantityTotal()) {
-            listing.setStatus(ListingStatus.COMPLETED);
-        } else if (listing.getQuantityAvailable() > 0 && listing.getStatus() == ListingStatus.RESERVED) {
-            listing.setStatus(ListingStatus.APPROVED);
-        }
-
-        listingRepository.save(listing);
-        log.info("Claim {} COMPLETED! Listing {} inventory updated", claim.getId(), listing.getId());
-
-        notificationService.notifyUser(
-                claim.getPatient().getId(),
-                "Medicine Handover Completed",
-                "You have successfully received " + claim.getQuantityRequested() + " " +
-                        listing.getQuantityUnit() + " of " + listing.getCatalog().getDisplayName() + ".",
-                "CLAIM_COMPLETED",
-                claim.getId()
-        );
-
-        notificationService.notifyUser(
-                listing.getDonor().getId(),
-                "Medicine Donation Completed",
-                "Handover of " + claim.getQuantityRequested() + " " + listing.getQuantityUnit() +
-                        " of " + listing.getCatalog().getDisplayName() + " has completed successfully. Thank you!",
-                "CLAIM_COMPLETED",
-                claim.getId()
-        );
+    @Transactional(readOnly = true)
+    public PageResponse<DonorClaimResponse> getDonorRequests(UUID donorId, Pageable pageable) {
+        Page<Claim> page = claimRepository.findDonorRequestsUrgentFirst(donorId, pageable);
+        return PageResponse.of(page.map(this::mapToDonorResponse));
     }
 
     @Transactional(readOnly = true)
@@ -335,19 +401,49 @@ public class ClaimService {
         return mapToDonorResponse(claim);
     }
 
+    private boolean strengthMatches(PrescriptionItem item, Listing listing) {
+        if (listing.getCatalog().isCombination()) {
+            if (item.getStrengthLabel() == null || listing.getStrengthLabel() == null) {
+                return false;
+            }
+            return item.getStrengthLabel().trim().equalsIgnoreCase(listing.getStrengthLabel().trim());
+        } else {
+            if (item.getStrengthValue() == null || listing.getStrengthValue() == null ||
+                item.getStrengthUnit() == null || listing.getStrengthUnit() == null) {
+                return false;
+            }
+            return item.getStrengthValue().compareTo(listing.getStrengthValue()) == 0 &&
+                   item.getStrengthUnit().trim().equalsIgnoreCase(listing.getStrengthUnit().trim());
+        }
+    }
+
     public ClaimResponse mapToResponse(Claim claim) {
         Listing l = claim.getListing();
         MedicineCatalog c = l.getCatalog();
+        Prescription p = claim.getPrescriptionItem().getPrescription();
+
+        String pharmacyName = l.getDonor().getDonorType() == DonorType.PHARMACY ?
+                l.getDonor().getPharmacyName() : null;
+
+        List<String> warnings = new ArrayList<>();
+        if ("UNKNOWN".equalsIgnoreCase(c.getNmraStatus())) {
+            warnings.add("NMRA registration status is UNKNOWN");
+        }
+        if ("D".equalsIgnoreCase(c.getHandlingClass())) {
+            warnings.add("Class D medicine requires clinical supervision");
+        }
 
         return ClaimResponse.builder()
                 .id(claim.getId())
                 .prescriptionItemId(claim.getPrescriptionItem().getId())
-                .prescriptionId(claim.getPrescriptionItem().getPrescription().getId())
+                .prescriptionId(p.getId())
                 .listingId(l.getId())
                 .patientId(claim.getPatient().getId())
                 .patientPublicAlias(claim.getPatient().getPublicAlias())
                 .donorId(l.getDonor().getId())
-                .donorName(l.getDonor().getFullName())
+                .donorType(l.getDonor().getDonorType())
+                .donorDistrict(l.getDonor().getDistrict())
+                .pharmacyName(pharmacyName)
                 .medicineName(c.getDisplayName())
                 .catalogCode(c.getCode())
                 .handlingClass(c.getHandlingClass())
@@ -364,6 +460,18 @@ public class ClaimService {
                 .handoverNote(claim.getHandoverNote())
                 .patientConfirmedAt(claim.getPatientConfirmedAt())
                 .donorConfirmedAt(claim.getDonorConfirmedAt())
+                .issueReason(claim.getIssueReason())
+                .issueReportedBy(claim.getIssueReportedBy())
+                .issueReportedAt(claim.getIssueReportedAt())
+                .cancelReason(claim.getCancelReason())
+                .cancelledBy(claim.getCancelledBy())
+                .cancelledAt(claim.getCancelledAt())
+                .prescriptionStatus(p.getStatus())
+                .prescriptionValidUntil(p.getValidUntil())
+                .prescriptionUrgent(p.isUrgent())
+                .donorVerificationStatus(l.getDonor().getVerificationStatus())
+                .donorBlocked(l.getDonor().isBlocked())
+                .warnings(warnings)
                 .createdAt(claim.getCreatedAt())
                 .updatedAt(claim.getUpdatedAt())
                 .build();
@@ -372,8 +480,9 @@ public class ClaimService {
     public DonorClaimResponse mapToDonorResponse(Claim claim) {
         Listing l = claim.getListing();
         MedicineCatalog c = l.getCatalog();
+        boolean isUrgent = claim.getPrescriptionItem().getPrescription().isUrgent();
 
-        // Strict patient privacy masking: public alias ONLY, zero PII
+        // Strict patient privacy masking: public alias ONLY, zero PII, no prescription or file ids
         return DonorClaimResponse.builder()
                 .id(claim.getId())
                 .listingId(l.getId())
@@ -387,6 +496,7 @@ public class ClaimService {
                 .quantityRequested(claim.getQuantityRequested())
                 .quantityUnit(l.getQuantityUnit())
                 .status(claim.getStatus())
+                .urgent(isUrgent)
                 .handoverNote(claim.getHandoverNote())
                 .handoverArrangedAt(claim.getHandoverArrangedAt())
                 .donorConfirmedAt(claim.getDonorConfirmedAt())

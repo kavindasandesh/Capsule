@@ -21,15 +21,23 @@ import org.springframework.web.bind.annotation.*;
 import java.util.UUID;
 
 @RestController
-@RequestMapping("/api/v1/donor/claims")
+@RequestMapping("/api/v1/donor")
 @RequiredArgsConstructor
-@PreAuthorize("hasAnyRole('DONOR', 'PATIENT')")
-@Tag(name = "Donor Claims", description = "Endpoints for donors to review claim requests against their listings with patient privacy protection and confirm handovers")
+@PreAuthorize("hasRole('DONOR')")
+@Tag(name = "Donor Requests & Claims", description = "Endpoints for donors to review claim requests against their listings with patient privacy protection and confirm handovers")
 public class DonorClaimController {
 
     private final ClaimService claimService;
 
-    @GetMapping
+    @GetMapping("/requests")
+    @Operation(summary = "Get incoming claim requests", description = "Retrieve incoming requests on donor's listings (urgent first, patient masked as alias only)")
+    public ResponseEntity<PageResponse<DonorClaimResponse>> getDonorRequests(
+            @PageableDefault(size = 20) Pageable pageable,
+            @AuthenticationPrincipal UserPrincipal principal) {
+        return ResponseEntity.ok(claimService.getDonorRequests(principal.getId(), pageable));
+    }
+
+    @GetMapping("/claims")
     @Operation(summary = "List claims on my listings", description = "Retrieve claims made on donor's listings with patient identity masked (public alias only)")
     public ResponseEntity<PageResponse<DonorClaimResponse>> getDonorClaims(
             @PageableDefault(size = 20, sort = "createdAt", direction = Sort.Direction.DESC) Pageable pageable,
@@ -37,28 +45,11 @@ public class DonorClaimController {
         return ResponseEntity.ok(claimService.getDonorClaims(principal.getId(), pageable));
     }
 
-    @GetMapping("/{id}")
+    @GetMapping("/claims/{id}")
     @Operation(summary = "Get claim detail", description = "Retrieve claim detail with patient identity masked")
     public ResponseEntity<DonorClaimResponse> getDonorClaimById(
             @PathVariable UUID id,
             @AuthenticationPrincipal UserPrincipal principal) {
         return ResponseEntity.ok(claimService.getDonorClaimById(id, principal.getId()));
-    }
-
-    @PostMapping("/{id}/confirm-handover")
-    @Operation(summary = "Confirm medicine handover", description = "Donor confirms physical handover of the medicine to patient")
-    public ResponseEntity<DonorClaimResponse> confirmHandover(
-            @PathVariable UUID id,
-            @AuthenticationPrincipal UserPrincipal principal) {
-        return ResponseEntity.ok(claimService.confirmHandover(id, principal.getId()));
-    }
-
-    @PostMapping("/{id}/report-issue")
-    @Operation(summary = "Report a handover issue", description = "Donor reports an issue encountered during handover")
-    public ResponseEntity<ClaimResponse> reportIssue(
-            @PathVariable UUID id,
-            @Valid @RequestBody ReportIssueRequest request,
-            @AuthenticationPrincipal UserPrincipal principal) {
-        return ResponseEntity.ok(claimService.reportIssue(id, request.getIssueNote(), principal.getUser()));
     }
 }

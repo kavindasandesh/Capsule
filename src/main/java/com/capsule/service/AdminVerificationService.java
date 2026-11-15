@@ -29,6 +29,8 @@ public class AdminVerificationService {
     private final DoctorConfirmationRepository doctorConfirmationRepository;
     private final AuditLogRepository auditLogRepository;
     private final StoredFileRepository storedFileRepository;
+    private final ClaimRepository claimRepository;
+    private final NotificationService notificationService;
     private final AuditService auditService;
     private final ObjectMapper objectMapper;
     private final ListingService listingService;
@@ -114,6 +116,15 @@ public class AdminVerificationService {
         // Record audit inside the same transaction
         recordAudit(adminId, "USER_APPROVE", "users", userId, null, null);
 
+        // Notify user
+        notificationService.create(
+                userId,
+                "USER_APPROVED",
+                "Account Approved",
+                "Your account verification has been approved.",
+                userId
+        );
+
         log.info("User APPROVED: id={} by admin={}", userId, adminId);
         return mapUserToAdminResponse(saved);
     }
@@ -136,6 +147,15 @@ public class AdminVerificationService {
 
         // Record audit inside the same transaction
         recordAudit(adminId, "USER_REJECT", "users", userId, reason.trim(), null);
+
+        // Notify user
+        notificationService.create(
+                userId,
+                "USER_REJECTED",
+                "Account Verification Rejected",
+                "Your account verification was rejected: " + reason.trim(),
+                userId
+        );
 
         log.info("User REJECTED: id={} by admin={} reason={}", userId, adminId, reason);
         return mapUserToAdminResponse(saved);
@@ -160,11 +180,72 @@ public class AdminVerificationService {
 
         user.setBlocked(true);
         refreshTokenRepository.deleteByUserId(userId);
-
         User saved = userRepository.save(user);
+
+        // Phase 5 cascade rules:
+        // 1. Cancel their REQUESTED claims and REQUESTED claims against their listings
+        // 2. Set claims already ADMIN_APPROVED or HANDOVER_ARRANGED to ISSUE_REPORTED
+        List<Claim> claims = claimRepository.findAllByUserIdAsPatientOrDonor(userId);
+        for (Claim claim : claims) {
+            if (claim.getStatus() == ClaimStatus.REQUESTED) {
+                claim.setStatus(ClaimStatus.CANCELLED);
+                claim.setCancelReason("Account suspended: " + reason.trim());
+                claim.setCancelledBy(adminId);
+                claim.setCancelledAt(Instant.now());
+                claimRepository.save(claim);
+
+                boolean isPatientBlocked = claim.getPatient().getId().equals(userId);
+                UUID otherParty = isPatientBlocked ? claim.getListing().getDonor().getId() : claim.getPatient().getId();
+                String notifMsg = isPatientBlocked ?
+                        "A pending claim by patient " + claim.getPatient().getPublicAlias() + " was cancelled due to an account suspension." :
+                        "A pending claim for medicine " + claim.getListing().getCatalog().getDisplayName() + " was cancelled due to an account suspension.";
+                notificationService.create(
+                        otherParty,
+                        "CLAIM_CANCELLED",
+                        "Claim Cancelled",
+                        notifMsg,
+                        claim.getId()
+                );
+            } else if (claim.getStatus() == ClaimStatus.ADMIN_APPROVED || claim.getStatus() == ClaimStatus.HANDOVER_ARRANGED) {
+                claim.setStatus(ClaimStatus.ISSUE_REPORTED);
+                claim.setIssueReason("Account suspended: " + reason.trim());
+                claim.setIssueReportedBy(adminId);
+                claim.setIssueReportedAt(Instant.now());
+                claimRepository.save(claim);
+
+                boolean isPatientBlocked = claim.getPatient().getId().equals(userId);
+                UUID otherParty = isPatientBlocked ? claim.getListing().getDonor().getId() : claim.getPatient().getId();
+                String notifMsg = isPatientBlocked ?
+                        "An active claim by patient " + claim.getPatient().getPublicAlias() + " has been flagged with an issue due to an account suspension." :
+                        "An active claim for medicine " + claim.getListing().getCatalog().getDisplayName() + " has been flagged with an issue due to an account suspension.";
+                notificationService.create(
+                        otherParty,
+                        "CLAIM_ISSUE_REPORTED",
+                        "Issue Reported on Claim",
+                        notifMsg,
+                        claim.getId()
+                );
+            }
+        }
+
+        // 3. Withdraw their APPROVED listings that have quantity_reserved == 0
+        List<Listing> listingsToWithdraw = listingRepository.findApprovedListingsWithZeroReservedByDonorId(userId);
+        for (Listing l : listingsToWithdraw) {
+            l.setStatus(ListingStatus.WITHDRAWN);
+            listingRepository.save(l);
+        }
 
         // Record audit inside the same transaction
         recordAudit(adminId, "USER_BLOCK", "users", userId, reason.trim(), null);
+
+        // Notify blocked user
+        notificationService.create(
+                userId,
+                "USER_BLOCKED",
+                "Account Suspended",
+                "Your account has been suspended: " + reason.trim(),
+                userId
+        );
 
         log.info("User BLOCKED: id={} by admin={} reason={}", userId, adminId, reason);
         return mapUserToAdminResponse(saved);
@@ -176,11 +257,19 @@ public class AdminVerificationService {
                 .orElseThrow(() -> new ResourceNotFoundException("User not found: " + userId));
 
         user.setBlocked(false);
-
         User saved = userRepository.save(user);
 
         // Record audit inside the same transaction
         recordAudit(adminId, "USER_UNBLOCK", "users", userId, null, null);
+
+        // Notify unblocked user
+        notificationService.create(
+                userId,
+                "USER_UNBLOCKED",
+                "Account Suspension Lifted",
+                "Your account suspension has been lifted.",
+                userId
+        );
 
         log.info("User UNBLOCKED: id={} by admin={}", userId, adminId);
         return mapUserToAdminResponse(saved);
@@ -219,16 +308,18 @@ public class AdminVerificationService {
         Prescription prescription = prescriptionRepository.findById(prescriptionId)
                 .orElseThrow(() -> new ResourceNotFoundException("Prescription not found: " + prescriptionId));
 
-        // Admin cannot approve a prescription while a doctor confirmation for it is PENDING
-        boolean hasPendingDoctorConfirmation = doctorConfirmationRepository
-                .existsByTargetTypeAndTargetIdAndStatus(
-                        DoctorConfirmationTargetType.PRESCRIPTION,
-                        prescription.getId(),
-                        DoctorConfirmationStatus.PENDING
-                );
-        if (hasPendingDoctorConfirmation) {
+        if (!"PENDING".equalsIgnoreCase(prescription.getStatus())) {
+            throw new BadRequestException("Prescription is not in PENDING status: " + prescription.getStatus());
+        }
+
+        boolean pendingConfirmation = doctorConfirmationRepository.existsByTargetTypeAndTargetIdAndStatus(
+                DoctorConfirmationTargetType.PRESCRIPTION, prescriptionId, DoctorConfirmationStatus.PENDING);
+        if (pendingConfirmation) {
             throw new ConflictException("Cannot approve prescription while doctor confirmation is pending");
         }
+
+        User admin = userRepository.findById(adminId)
+                .orElseThrow(() -> new ResourceNotFoundException("Admin user not found: " + adminId));
 
         prescription.setStatus("APPROVED");
         prescription.setVerifiedBy(adminId);
@@ -239,6 +330,15 @@ public class AdminVerificationService {
 
         // Record audit inside the same transaction
         recordAudit(adminId, "PRESCRIPTION_APPROVE", "prescriptions", prescriptionId, null, null);
+
+        // Notify patient
+        notificationService.create(
+                prescription.getPatientId(),
+                "PRESCRIPTION_APPROVED",
+                "Prescription Approved",
+                "Your prescription has been approved by an administrator.",
+                prescription.getId()
+        );
 
         log.info("Prescription APPROVED: id={} by admin={}", prescriptionId, adminId);
         return prescriptionService.mapToResponse(saved);
@@ -253,6 +353,13 @@ public class AdminVerificationService {
         Prescription prescription = prescriptionRepository.findById(prescriptionId)
                 .orElseThrow(() -> new ResourceNotFoundException("Prescription not found: " + prescriptionId));
 
+        if (!"PENDING".equalsIgnoreCase(prescription.getStatus())) {
+            throw new BadRequestException("Prescription is not in PENDING status: " + prescription.getStatus());
+        }
+
+        User admin = userRepository.findById(adminId)
+                .orElseThrow(() -> new ResourceNotFoundException("Admin user not found: " + adminId));
+
         prescription.setStatus("REJECTED");
         prescription.setVerifiedBy(adminId);
         prescription.setVerifiedAt(Instant.now());
@@ -263,37 +370,51 @@ public class AdminVerificationService {
         // Record audit inside the same transaction
         recordAudit(adminId, "PRESCRIPTION_REJECT", "prescriptions", prescriptionId, reason.trim(), null);
 
+        // Notify patient
+        notificationService.create(
+                prescription.getPatientId(),
+                "PRESCRIPTION_REJECTED",
+                "Prescription Rejected",
+                "Your prescription was rejected: " + reason.trim(),
+                prescription.getId()
+        );
+
         log.info("Prescription REJECTED: id={} by admin={} reason={}", prescriptionId, adminId, reason);
         return prescriptionService.mapToResponse(saved);
     }
 
     @Transactional
-    public DoctorConfirmationResponse requestDoctorConfirmation(UUID prescriptionId, UUID doctorId, String note, UUID adminId) {
+    public DoctorConfirmationResponse requestDoctorConfirmation(
+            UUID prescriptionId, UUID doctorId, String note, UUID adminId) {
+        return requestDoctorConfirmationForPrescription(prescriptionId, doctorId, note, adminId);
+    }
+
+    @Transactional
+    public DoctorConfirmationResponse requestDoctorConfirmationForPrescription(
+            UUID prescriptionId, UUID doctorId, String note, UUID adminId) {
+
         Prescription prescription = prescriptionRepository.findById(prescriptionId)
                 .orElseThrow(() -> new ResourceNotFoundException("Prescription not found: " + prescriptionId));
 
         User doctor = userRepository.findById(doctorId)
-                .orElseThrow(() -> new ResourceNotFoundException("Doctor user not found: " + doctorId));
+                .orElseThrow(() -> new ResourceNotFoundException("Doctor not found: " + doctorId));
 
-        // The doctor must be an APPROVED DOCTOR
         if (doctor.getRole() != UserRole.DOCTOR || doctor.getVerificationStatus() != VerificationStatus.APPROVED) {
             throw new BadRequestException("Target user is not an approved DOCTOR");
         }
 
-        // Duplicate pending request for the same target and doctor returns 409
-        boolean duplicatePending = doctorConfirmationRepository
-                .existsByTargetTypeAndTargetIdAndDoctorIdAndStatus(
-                        DoctorConfirmationTargetType.PRESCRIPTION,
-                        prescription.getId(),
-                        doctor.getId(),
-                        DoctorConfirmationStatus.PENDING
-                );
+        boolean duplicatePending = doctorConfirmationRepository.existsByTargetTypeAndTargetIdAndDoctorIdAndStatus(
+                DoctorConfirmationTargetType.PRESCRIPTION,
+                prescription.getId(),
+                doctor.getId(),
+                DoctorConfirmationStatus.PENDING
+        );
         if (duplicatePending) {
             throw new ConflictException("A pending confirmation request already exists for this prescription and doctor");
         }
 
         User admin = userRepository.findById(adminId)
-                .orElseThrow(() -> new ResourceNotFoundException("Admin user not found: " + adminId));
+                .orElseThrow(() -> new ResourceNotFoundException("Admin not found: " + adminId));
 
         DoctorConfirmation confirmation = DoctorConfirmation.builder()
                 .targetType(DoctorConfirmationTargetType.PRESCRIPTION)
@@ -309,6 +430,15 @@ public class AdminVerificationService {
         // Record audit inside the same transaction
         Map<String, UUID> additionalIds = Map.of("doctorId", doctorId);
         recordAudit(adminId, "PRESCRIPTION_REQUEST_DOCTOR_CONFIRMATION", "prescriptions", prescriptionId, note, additionalIds);
+
+        // Notify doctor
+        notificationService.create(
+                doctorId,
+                "CONFIRMATION_REQUESTED",
+                "Clinical Confirmation Requested",
+                "An administrator requested your clinical confirmation for a prescription.",
+                saved.getId()
+        );
 
         log.info("Doctor confirmation requested for prescription {}: id={} doctor={}",
                 prescriptionId, saved.getId(), doctorId);
@@ -348,6 +478,10 @@ public class AdminVerificationService {
         Listing listing = listingRepository.findById(listingId)
                 .orElseThrow(() -> new ResourceNotFoundException("Listing not found: " + listingId));
 
+        if (!"D".equalsIgnoreCase(listing.getCatalog().getHandlingClass())) {
+            throw new BadRequestException("Listing is not a special-risk (Class D) medicine");
+        }
+
         User admin = userRepository.findById(adminId)
                 .orElseThrow(() -> new ResourceNotFoundException("Admin user not found: " + adminId));
 
@@ -373,9 +507,9 @@ public class AdminVerificationService {
             throw new BadRequestException("Listing is not in PENDING status: " + listing.getStatus());
         }
 
-        // Class D check: stays PENDING until special-risk verified
-        if ("D".equalsIgnoreCase(listing.getCatalog().getHandlingClass()) && !listing.isSpecialRiskVerified()) {
-            throw new BadRequestException("Class D listing requires special-risk verification before approval");
+        // Special-risk gate: Class D requires verification first
+        if ("D".equalsIgnoreCase(listing.getCatalog().getHandlingClass()) && listing.getSpecialRiskVerifiedBy() == null) {
+            throw new BadRequestException("Special-risk (Class D) listing requires special-risk verification before approval");
         }
 
         User admin = userRepository.findById(adminId)
@@ -390,6 +524,15 @@ public class AdminVerificationService {
 
         // Record audit inside the same transaction
         recordAudit(adminId, "LISTING_APPROVE", "listings", listingId, null, null);
+
+        // Notify donor
+        notificationService.create(
+                listing.getDonor().getId(),
+                "LISTING_APPROVED",
+                "Listing Approved",
+                "Your medicine listing for " + listing.getCatalog().getDisplayName() + " has been approved.",
+                listing.getId()
+        );
 
         log.info("Listing APPROVED: id={} by admin={}", listingId, adminId);
         return listingService.mapToResponse(saved);
@@ -420,6 +563,15 @@ public class AdminVerificationService {
 
         // Record audit inside the same transaction
         recordAudit(adminId, "LISTING_REJECT", "listings", listingId, reason.trim(), null);
+
+        // Notify donor
+        notificationService.create(
+                listing.getDonor().getId(),
+                "LISTING_REJECTED",
+                "Listing Rejected",
+                "Your medicine listing was rejected: " + reason.trim(),
+                listing.getId()
+        );
 
         log.info("Listing REJECTED: id={} by admin={} reason={}", listingId, adminId, reason);
         return listingService.mapToResponse(saved);

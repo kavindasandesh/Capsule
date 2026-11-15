@@ -15,7 +15,7 @@ import java.util.UUID;
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
-@Schema(description = "Donor view of claim with strict patient privacy masking (public alias only, zero patient PII)")
+@Schema(description = "Donor view of claim with strict patient privacy masking (public alias only, zero patient PII, no prescription or file ids)")
 public class DonorClaimResponse {
 
     private UUID id;
@@ -30,6 +30,7 @@ public class DonorClaimResponse {
     private int quantityRequested;
     private QuantityUnit quantityUnit;
     private ClaimStatus status;
+    private boolean urgent;
     private String handoverNote;
     private Instant handoverArrangedAt;
     private Instant donorConfirmedAt;

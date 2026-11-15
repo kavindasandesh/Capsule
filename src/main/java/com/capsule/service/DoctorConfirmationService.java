@@ -1,11 +1,14 @@
 package com.capsule.service;
 
+import com.capsule.domain.Claim;
 import com.capsule.domain.DoctorConfirmation;
 import com.capsule.domain.DoctorConfirmationStatus;
+import com.capsule.domain.DoctorConfirmationTargetType;
 import com.capsule.dto.DoctorConfirmationResponse;
 import com.capsule.dto.PageResponse;
 import com.capsule.exception.BadRequestException;
 import com.capsule.exception.ResourceNotFoundException;
+import com.capsule.repository.ClaimRepository;
 import com.capsule.repository.DoctorConfirmationRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -15,6 +18,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
+import java.util.Optional;
 import java.util.UUID;
 
 @Slf4j
@@ -23,6 +27,8 @@ import java.util.UUID;
 public class DoctorConfirmationService {
 
     private final DoctorConfirmationRepository confirmationRepository;
+    private final ClaimRepository claimRepository;
+    private final NotificationService notificationService;
 
     @Transactional(readOnly = true)
     public PageResponse<DoctorConfirmationResponse> getPendingConfirmations(UUID doctorId, Pageable pageable) {
@@ -58,6 +64,16 @@ public class DoctorConfirmationService {
         }
 
         DoctorConfirmation saved = confirmationRepository.save(confirmation);
+
+        // Notify admin
+        notificationService.create(
+                saved.getRequestedBy().getId(),
+                "CONFIRMATION_DECIDED",
+                "Doctor Confirmed Review",
+                "Doctor " + saved.getDoctor().getFullName() + " confirmed review for " + saved.getTargetType(),
+                saved.getId()
+        );
+
         log.info("Doctor confirmation CONFIRMED: id={} by doctor={}", saved.getId(), doctorId);
         return mapToResponse(saved);
     }
@@ -78,12 +94,22 @@ public class DoctorConfirmationService {
         }
 
         DoctorConfirmation saved = confirmationRepository.save(confirmation);
+
+        // Notify admin
+        notificationService.create(
+                saved.getRequestedBy().getId(),
+                "CONFIRMATION_DECIDED",
+                "Doctor Rejected Review",
+                "Doctor " + saved.getDoctor().getFullName() + " rejected review: " + note,
+                saved.getId()
+        );
+
         log.info("Doctor confirmation REJECTED: id={} by doctor={}", saved.getId(), doctorId);
         return mapToResponse(saved);
     }
 
     public DoctorConfirmationResponse mapToResponse(DoctorConfirmation dc) {
-        return DoctorConfirmationResponse.builder()
+        DoctorConfirmationResponse.DoctorConfirmationResponseBuilder builder = DoctorConfirmationResponse.builder()
                 .id(dc.getId())
                 .targetType(dc.getTargetType())
                 .targetId(dc.getTargetId())
@@ -95,7 +121,23 @@ public class DoctorConfirmationService {
                 .decidedAt(dc.getDecidedAt())
                 .note(dc.getNote())
                 .createdAt(dc.getCreatedAt())
-                .updatedAt(dc.getUpdatedAt())
-                .build();
+                .updatedAt(dc.getUpdatedAt());
+
+        // For CLAIM targets: populate medicine, strength, quantity, and patient alias ONLY (zero patient PII)
+        if (dc.getTargetType() == DoctorConfirmationTargetType.CLAIM) {
+            Optional<Claim> claimOpt = claimRepository.findById(dc.getTargetId());
+            if (claimOpt.isPresent()) {
+                Claim c = claimOpt.get();
+                builder.medicineName(c.getListing().getCatalog().getDisplayName());
+                String strength = c.getListing().getCatalog().isCombination() ?
+                        c.getListing().getStrengthLabel() :
+                        c.getListing().getStrengthValue() + " " + c.getListing().getStrengthUnit();
+                builder.strength(strength);
+                builder.quantity(c.getQuantityRequested());
+                builder.patientPublicAlias(c.getPatient().getPublicAlias());
+            }
+        }
+
+        return builder.build();
     }
 }

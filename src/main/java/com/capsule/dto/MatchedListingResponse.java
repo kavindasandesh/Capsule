@@ -1,5 +1,6 @@
 package com.capsule.dto;
 
+import com.capsule.domain.DonorType;
 import com.capsule.domain.DosageForm;
 import com.capsule.domain.ListingType;
 import com.capsule.domain.QuantityUnit;
@@ -16,7 +17,7 @@ import java.util.UUID;
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
-@Schema(description = "Matched candidate listing response for a prescription item")
+@Schema(description = "Matched candidate listing response for a prescription item (strictly no donor PII)")
 public class MatchedListingResponse {
 
     private UUID listingId;
@@ -37,8 +38,14 @@ public class MatchedListingResponse {
     private String priceNote;
     private boolean packagingSealed;
     private String storageNote;
+    private DonorType donorType;
     private String donorDistrict;
+    private String pharmacyName;
     private Double distanceKm;
     private boolean coversPrescribedQuantity;
     private List<UUID> photoFileIds;
+
+    public int getUnreservedQuantity() {
+        return quantityAvailable;
+    }
 }

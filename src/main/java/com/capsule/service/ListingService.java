@@ -286,16 +286,14 @@ public class ListingService {
             listing.setStorageNote(request.getStorageNote());
         }
 
-        // Once a listing is APPROVED, changes to expiry_date, batch_number, strength, dosage_form or quantity_total send it back to PENDING (clearing verified_by/at)
+        // Once a listing is APPROVED, changes to expiry_date, batch_number, strength, dosage_form or quantity_total send it back to PENDING (clearing verified_by/at and special-risk fields)
         if (wasApproved && criticalFieldChanged) {
             listing.setStatus(ListingStatus.PENDING);
             listing.setVerifiedBy(null);
             listing.setVerifiedAt(null);
-            if ("D".equalsIgnoreCase(listing.getCatalog().getHandlingClass())) {
-                listing.setSpecialRiskVerified(false);
-                listing.setSpecialRiskVerifiedBy(null);
-                listing.setSpecialRiskVerifiedAt(null);
-            }
+            listing.setSpecialRiskVerified(false);
+            listing.setSpecialRiskVerifiedBy(null);
+            listing.setSpecialRiskVerifiedAt(null);
             log.info("Listing {} reverted to PENDING due to critical field changes", listingId);
         }
 

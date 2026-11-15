@@ -1,5 +1,6 @@
 package com.capsule.controller;
 
+import com.capsule.dto.CancelClaimRequest;
 import com.capsule.dto.ClaimResponse;
 import com.capsule.dto.CreateClaimRequest;
 import com.capsule.dto.PageResponse;
@@ -59,24 +60,9 @@ public class PatientClaimController {
     @Operation(summary = "Cancel a claim", description = "Cancel a pending or approved claim before handover completion")
     public ResponseEntity<ClaimResponse> cancelClaim(
             @PathVariable UUID id,
+            @RequestBody(required = false) CancelClaimRequest request,
             @AuthenticationPrincipal UserPrincipal principal) {
-        return ResponseEntity.ok(claimService.cancelClaim(id, principal.getId()));
-    }
-
-    @PostMapping("/{id}/confirm-receipt")
-    @Operation(summary = "Confirm medicine receipt", description = "Patient confirms physical receipt of the medicine during handover")
-    public ResponseEntity<ClaimResponse> confirmReceipt(
-            @PathVariable UUID id,
-            @AuthenticationPrincipal UserPrincipal principal) {
-        return ResponseEntity.ok(claimService.confirmReceipt(id, principal.getId()));
-    }
-
-    @PostMapping("/{id}/report-issue")
-    @Operation(summary = "Report a handover issue", description = "Report an issue encountered during medicine handover")
-    public ResponseEntity<ClaimResponse> reportIssue(
-            @PathVariable UUID id,
-            @Valid @RequestBody ReportIssueRequest request,
-            @AuthenticationPrincipal UserPrincipal principal) {
-        return ResponseEntity.ok(claimService.reportIssue(id, request.getIssueNote(), principal.getUser()));
+        String reason = (request != null) ? request.getReason() : null;
+        return ResponseEntity.ok(claimService.cancelClaim(id, principal.getId(), reason));
     }
 }

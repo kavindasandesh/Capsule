@@ -28,9 +28,9 @@ public class AdminClaimController {
     private final AdminClaimService adminClaimService;
 
     @GetMapping("/pending")
-    @Operation(summary = "Get pending claims queue", description = "Retrieve paginated list of claims awaiting administrative review")
+    @Operation(summary = "Get pending claims queue", description = "Retrieve paginated list of claims awaiting administrative review (urgent first, then oldest)")
     public ResponseEntity<PageResponse<ClaimResponse>> getPendingClaims(
-            @PageableDefault(size = 20, sort = "createdAt", direction = Sort.Direction.ASC) Pageable pageable) {
+            @PageableDefault(size = 20) Pageable pageable) {
         return ResponseEntity.ok(adminClaimService.getPendingClaims(pageable));
     }
 
@@ -43,7 +43,7 @@ public class AdminClaimController {
     }
 
     @GetMapping("/{id}")
-    @Operation(summary = "Get claim details", description = "Retrieve comprehensive details for a specific claim")
+    @Operation(summary = "Get claim details", description = "Retrieve comprehensive details for a specific claim including both sides")
     public ResponseEntity<ClaimResponse> getClaimDetail(@PathVariable UUID id) {
         return ResponseEntity.ok(adminClaimService.getClaimDetail(id));
     }
@@ -52,8 +52,10 @@ public class AdminClaimController {
     @Operation(summary = "Approve claim", description = "Approve a claim, reserving listing inventory under pessimistic lock")
     public ResponseEntity<ClaimResponse> approveClaim(
             @PathVariable UUID id,
+            @RequestBody(required = false) ReasonRequest request,
             @AuthenticationPrincipal UserPrincipal principal) {
-        return ResponseEntity.ok(adminClaimService.approveClaim(id, principal.getId()));
+        String reason = (request != null) ? request.getReason() : null;
+        return ResponseEntity.ok(adminClaimService.approveClaim(id, reason, principal.getId()));
     }
 
     @PostMapping("/{id}/reject")
@@ -72,6 +74,15 @@ public class AdminClaimController {
             @Valid @RequestBody ArrangeHandoverRequest request,
             @AuthenticationPrincipal UserPrincipal principal) {
         return ResponseEntity.ok(adminClaimService.arrangeHandover(id, request.getHandoverNote(), principal.getId()));
+    }
+
+    @PostMapping("/{id}/resolve-issue")
+    @Operation(summary = "Resolve reported issue", description = "Admin resolves an issue on a claim by cancelling or resuming handover")
+    public ResponseEntity<ClaimResponse> resolveIssue(
+            @PathVariable UUID id,
+            @Valid @RequestBody ResolveIssueRequest request,
+            @AuthenticationPrincipal UserPrincipal principal) {
+        return ResponseEntity.ok(adminClaimService.resolveIssue(id, request.getAction(), request.getReason(), principal.getId()));
     }
 
     @PostMapping("/{id}/request-doctor-confirmation")

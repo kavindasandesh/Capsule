@@ -158,3 +158,39 @@ This file records every assumption made during implementation. Review and update
 52. **Doctor Confirmation Constraints & Prescription Approval Gating**:
     Doctor confirmations can only be assigned to approved medical practitioners (`role = DOCTOR` and `verification_status = APPROVED`). An administrator cannot approve a prescription while a confirmation for that prescription remains `PENDING` (HTTP 409 Conflict). Submitting duplicate pending confirmation requests for the same target and practitioner is rejected with HTTP 409 Conflict.
 
+
+
+53. **Prescription Urgency Queue Ordering vs Listing Matching**:
+    Urgency (`urgent` boolean flag) is strictly a clinical property of the medical prescription, not of an individual medicine listing. Therefore, urgency does not influence the ranking score of candidate listings during smart matching. Instead, urgency governs priority queue ordering: the administrator's pending-claims queue (`GET /api/v1/admin/claims/pending`) and the donor's incoming request queue (`GET /api/v1/donor/requests`) sort urgent requests first (`urgent = true`), followed deterministically by creation timestamp ascending (oldest first).
+
+54. **Remaining Need Accounting and Counting Statuses**:
+    A prescription item's remaining need is computed as the item's prescribed quantity minus the sum of `quantity_requested` across all claims for that item in statuses `REQUESTED`, `ADMIN_APPROVED`, `HANDOVER_ARRANGED`, `COMPLETED`, or `ISSUE_REPORTED`. Claims in `ISSUE_REPORTED` continue to count toward remaining need to prevent duplicate claiming during ongoing dispute investigation. Claims in `ADMIN_REJECTED` or `CANCELLED` release need back to the patient.
+
+55. **Smart Matching Candidate Eligibility & Ranking Hierarchy**:
+    Candidate listings for a prescription item must satisfy all matching constraints: status `APPROVED`, unreserved quantity > 0, expiry date greater than current date plus handover buffer (default 14 days), donor verified and active, donor not equal to the patient, identical medicine catalog code, identical dosage form, identical quantity unit, and exact strength matching (numerical value and unit for single entities, or case-insensitive label matching for combination medicines). Candidates are ranked strictly by: (1) coverage (unreserved quantity >= remaining need first), (2) Haversine geographic distance ascending (missing coordinates placed last), (3) earliest expiration date ascending (FEFO), and (4) deterministic tie-break by listing UUID ascending.
+
+56. **Two-Party Handover Confirmation and Inventory Settlement**:
+    Medicine handover completion requires physical receipt confirmation from both parties (`patientConfirmedAt` and `donorConfirmedAt`). Either party can confirm handover once the claim reaches `HANDOVER_ARRANGED`. Confirmations are idempotent per party. When both confirmations are recorded, a pessimistic write lock is acquired on the listing, the claim status transitions to `COMPLETED`, reserved quantity is deducted, and handed over quantity is incremented. If total handed over equals total listing quantity, the listing completes; otherwise, if unreserved quantity remains and the listing has not expired, the listing automatically returns to `APPROVED`.
+
+57. **Handover Dispute Freezing & Administrative Resolution**:
+    Either party may report an issue on a claim in `ADMIN_APPROVED` or `HANDOVER_ARRANGED`, placing the claim into `ISSUE_REPORTED` and freezing inventory reservations. An administrator can resolve the issue with either `CANCEL` (which releases reserved listing inventory and marks the claim `CANCELLED`) or `RESUME` (which restores the claim to `HANDOVER_ARRANGED` for continued handover).
+
+58. **User Account Suspension Cascade**:
+    When an administrator blocks a user account, any active `REQUESTED` claims initiated by or against that user are immediately `CANCELLED` with inventory released. Claims that are already `ADMIN_APPROVED` or `HANDOVER_ARRANGED` are transitioned to `ISSUE_REPORTED` for administrative investigation. In addition, all `APPROVED` listings belonging to the blocked user that have zero current reservations (`quantity_reserved = 0`) are automatically set to `WITHDRAWN`. Affected parties receive immediate in-app notifications.
+
+59. **Strict Multi-Role Privacy Masking**:
+    All patient identity attributes (full name, phone, email, NIC, street address, prescription identifiers, and file attachments) are strictly hidden from donors and reviewing doctors. Donors and doctors only observe the patient's random `public_alias`. Similarly, patient-facing match and claim responses conceal donor contact details (phone, email, NIC, and personal name), presenting only the donor's district, distance, donor type, and registered pharmacy name where applicable.
+
+60. **In-Transaction In-App Notifications & Decoupled Push Stubs**:
+    Internal in-app notifications (`NotificationService.create`) are persisted within the same database transaction as the governing business event. External delivery stubs (`FcmPushSender` and `EmailSender`) are triggered via `@TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)` with sanitized logs indicating notification type only. External delivery failures never impact or roll back the primary database transaction.
+
+61. **Canonical Endpoint Paths Under `/api/v1`**:
+    All Phase 5 endpoints use strict canonical paths under `/api/v1` without redundant root aliases or role-duplicated mutation paths:
+    - Medicine listing search is canonically served at `GET /api/v1/listings/search`.
+    - Counterparty handover confirmation is canonically served at `POST /api/v1/claims/{id}/confirm-handover`.
+    - Handover dispute reporting is canonically served at `POST /api/v1/claims/{id}/report-issue`.
+    Access to listings search is restricted to authenticated, approved, and unblocked users (`PATIENT` or `DONOR`), returning minimal DTOs (`MatchedListingResponse`) with complete donor contact masking. Common claim handover and dispute endpoints are accessible to authenticated counterparties and authenticate the user's role and party involvement dynamically.
+
+62. **Handover Confirmation Concurrency & Race Condition Prevention**:
+    Handover confirmations from patient and donor (`confirmHandoverByParty`) utilize pessimistic write locking on the claim entity (`findByIdWithPessimisticLock`). This guarantees serialized execution and prevents lost-update anomalies when both counterparties submit physical handover confirmations simultaneously.
+

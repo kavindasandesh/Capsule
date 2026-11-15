@@ -14,12 +14,14 @@ import com.capsule.repository.UserRepository;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
@@ -28,6 +30,9 @@ import java.util.UUID;
 @Service
 @RequiredArgsConstructor
 public class AdminClaimService {
+
+    @Value("${capsule.listing.handover-buffer-days:${capsule.matching.handover-buffer-days:14}}")
+    private int handoverBufferDays;
 
     private final ClaimRepository claimRepository;
     private final ListingRepository listingRepository;
@@ -41,7 +46,7 @@ public class AdminClaimService {
 
     @Transactional(readOnly = true)
     public PageResponse<ClaimResponse> getPendingClaims(Pageable pageable) {
-        Page<Claim> page = claimRepository.findByStatusOrderByCreatedAtDesc(ClaimStatus.REQUESTED, pageable);
+        Page<Claim> page = claimRepository.findPendingClaimsUrgentFirst(pageable);
         return PageResponse.of(page.map(claimService::mapToResponse));
     }
 
@@ -60,41 +65,87 @@ public class AdminClaimService {
     public ClaimResponse getClaimDetail(UUID claimId) {
         Claim claim = claimRepository.findById(claimId)
                 .orElseThrow(() -> new ResourceNotFoundException("Claim not found: " + claimId));
-        return claimService.mapToResponse(claim);
+        ClaimResponse response = claimService.mapToResponse(claim);
+
+        // Populate doctor confirmation status if exists
+        doctorConfirmationRepository.findByTargetTypeAndTargetId(DoctorConfirmationTargetType.CLAIM, claimId)
+                .stream().findFirst().ifPresent(dc -> response.setDoctorConfirmationStatus(dc.getStatus().name()));
+
+        return response;
     }
 
     @Transactional
-    public ClaimResponse approveClaim(UUID claimId, UUID adminId) {
-        Claim claim = claimRepository.findById(claimId)
+    public ClaimResponse approveClaim(UUID claimId, String decisionReason, UUID adminId) {
+        Claim claim = claimRepository.findByIdWithPessimisticLock(claimId)
                 .orElseThrow(() -> new ResourceNotFoundException("Claim not found: " + claimId));
 
         if (claim.getStatus() != ClaimStatus.REQUESTED) {
             throw new BadRequestException("Claim is not in REQUESTED status: " + claim.getStatus());
         }
 
-        // Lock listing with PESSIMISTIC_WRITE (Assumption 25)
+        // Lock listing with PESSIMISTIC_WRITE
         Listing listing = listingRepository.findByIdWithPessimisticLock(claim.getListing().getId())
                 .orElseThrow(() -> new ResourceNotFoundException("Listing not found: " + claim.getListing().getId()));
 
-        // Class D check (Assumption 21): requires a CONFIRMED doctor confirmation targeting this claim
-        if ("D".equalsIgnoreCase(listing.getCatalog().getHandlingClass())) {
-            boolean doctorConfirmed = doctorConfirmationRepository.existsByTargetTypeAndTargetIdAndStatus(
-                    DoctorConfirmationTargetType.CLAIM,
-                    claim.getId(),
-                    DoctorConfirmationStatus.CONFIRMED
-            );
-            if (!doctorConfirmed) {
-                throw new BadRequestException("Class D claim requires a CONFIRMED doctor confirmation before administrative approval");
-            }
+        // Check listing is still APPROVED and unexpired beyond buffer
+        if (listing.getStatus() != ListingStatus.APPROVED) {
+            throw new BadRequestException("Listing is no longer approved (current: " + listing.getStatus() + ")");
+        }
+        LocalDate minExpiry = LocalDate.now().plusDays(handoverBufferDays);
+        if (!listing.getExpiryDate().isAfter(minExpiry)) {
+            throw new BadRequestException("Listing expiry date does not meet minimum handover buffer");
         }
 
-        // Re-verify that requested quantity is still available
+        // Check donor and patient still APPROVED and not blocked
+        User donor = listing.getDonor();
+        if (donor.isBlocked() || donor.getVerificationStatus() != VerificationStatus.APPROVED) {
+            throw new BadRequestException("Donor is no longer approved or is currently blocked");
+        }
+
+        User patient = claim.getPatient();
+        if (patient.isBlocked() || patient.getVerificationStatus() != VerificationStatus.APPROVED) {
+            throw new BadRequestException("Patient is no longer approved or is currently blocked");
+        }
+
+        // Check prescription still APPROVED and unexpired
+        Prescription prescription = claim.getPrescriptionItem().getPrescription();
+        if (!"APPROVED".equalsIgnoreCase(prescription.getStatus())) {
+            throw new BadRequestException("Prescription is not APPROVED: " + prescription.getStatus());
+        }
+        if (prescription.getValidUntil().isBefore(LocalDate.now())) {
+            throw new BadRequestException("Prescription has expired on: " + prescription.getValidUntil());
+        }
+
+        // Check quantityRequested <= current unreserved
         if (listing.getQuantityAvailable() < claim.getQuantityRequested()) {
             throw new ConflictException("Insufficient available quantity on listing: needed " +
                     claim.getQuantityRequested() + ", available " + listing.getQuantityAvailable());
         }
 
-        // Reserve quantity on listing (Amendment 8)
+        // Remaining need excluding this claim still covers it
+        int claimedExcludingThis = claimRepository.sumClaimedQuantityByPrescriptionItemExcludingClaim(
+                claim.getPrescriptionItem().getId(), claim.getId(), ClaimService.COUNTING_STATUSES);
+        int remainingNeed = claim.getPrescriptionItem().getQuantity() - claimedExcludingThis;
+        if (remainingNeed < claim.getQuantityRequested()) {
+            throw new ConflictException("Claim quantity exceeds remaining needed quantity on prescription item");
+        }
+
+        // For Class D medicines: CONFIRMED doctor confirmation required; PENDING blocks with 409
+        if ("D".equalsIgnoreCase(listing.getCatalog().getHandlingClass())) {
+            boolean hasPending = doctorConfirmationRepository.existsByTargetTypeAndTargetIdAndStatus(
+                    DoctorConfirmationTargetType.CLAIM, claim.getId(), DoctorConfirmationStatus.PENDING);
+            if (hasPending) {
+                throw new ConflictException("A doctor confirmation is currently PENDING for this Class D claim");
+            }
+
+            boolean hasConfirmed = doctorConfirmationRepository.existsByTargetTypeAndTargetIdAndStatus(
+                    DoctorConfirmationTargetType.CLAIM, claim.getId(), DoctorConfirmationStatus.CONFIRMED);
+            if (!hasConfirmed) {
+                throw new BadRequestException("Class D claim requires a CONFIRMED doctor confirmation before approval");
+            }
+        }
+
+        // Reserve quantity on listing
         listing.setQuantityReserved(listing.getQuantityReserved() + claim.getQuantityRequested());
         if (listing.getQuantityAvailable() == 0) {
             listing.setStatus(ListingStatus.RESERVED);
@@ -103,32 +154,32 @@ public class AdminClaimService {
 
         claim.setStatus(ClaimStatus.ADMIN_APPROVED);
         claim.setAdminId(adminId);
-        claim.setDecisionReason(null);
+        claim.setDecisionReason(decisionReason);
         Claim saved = claimRepository.save(claim);
 
-        recordAudit(adminId, "CLAIM_APPROVE", "claims", claimId, null, null);
+        // Record audit inside the same transaction
+        recordAudit(adminId, "CLAIM_APPROVE", "claims", claimId, decisionReason,
+                Map.of("listingId", listing.getId(), "patientId", patient.getId()));
 
-        notificationService.notifyUser(
-                claim.getPatient().getId(),
-                "Medicine Claim Approved",
-                "Your claim for " + claim.getQuantityRequested() + " " + listing.getQuantityUnit() +
-                        " of " + listing.getCatalog().getDisplayName() + " was approved by an administrator.",
+        // Notifications in same transaction
+        notificationService.create(
+                patient.getId(),
                 "CLAIM_APPROVED",
-                claim.getId()
+                "Claim Approved",
+                "Your request for " + listing.getCatalog().getDisplayName() + " has been approved by an administrator.",
+                saved.getId()
         );
 
-        notificationService.notifyUser(
-                listing.getDonor().getId(),
-                "Medicine Claim Approved",
-                "A claim on your listing for " + listing.getCatalog().getDisplayName() +
-                        " was approved by an administrator. Handover details will follow soon.",
+        notificationService.create(
+                donor.getId(),
                 "CLAIM_APPROVED",
-                claim.getId()
+                "Claim Approved for Handover",
+                "Administrative approval granted for claim by patient " + patient.getPublicAlias() +
+                        ". Handover will be arranged shortly.",
+                saved.getId()
         );
 
-        log.info("Claim {} APPROVED by admin {}. Listing {} reserved qty now {}",
-                claimId, adminId, listing.getId(), listing.getQuantityReserved());
-
+        log.info("Claim APPROVED: id={} by admin={}, reserved={}", claimId, adminId, claim.getQuantityRequested());
         return claimService.mapToResponse(saved);
     }
 
@@ -141,19 +192,8 @@ public class AdminClaimService {
         Claim claim = claimRepository.findById(claimId)
                 .orElseThrow(() -> new ResourceNotFoundException("Claim not found: " + claimId));
 
-        if (claim.getStatus() == ClaimStatus.COMPLETED || claim.getStatus() == ClaimStatus.ADMIN_REJECTED) {
-            throw new BadRequestException("Claim is already in terminal status: " + claim.getStatus());
-        }
-
-        // If claim was ADMIN_APPROVED or HANDOVER_ARRANGED, release quantity_reserved (Assumption 20)
-        if (claim.getStatus() == ClaimStatus.ADMIN_APPROVED || claim.getStatus() == ClaimStatus.HANDOVER_ARRANGED) {
-            Listing listing = listingRepository.findByIdWithPessimisticLock(claim.getListing().getId())
-                    .orElseThrow(() -> new ResourceNotFoundException("Listing not found: " + claim.getListing().getId()));
-            listing.setQuantityReserved(Math.max(0, listing.getQuantityReserved() - claim.getQuantityRequested()));
-            if (listing.getStatus() == ListingStatus.RESERVED && listing.getQuantityAvailable() > 0) {
-                listing.setStatus(ListingStatus.APPROVED);
-            }
-            listingRepository.save(listing);
+        if (claim.getStatus() != ClaimStatus.REQUESTED) {
+            throw new BadRequestException("Only REQUESTED claims can be rejected (current: " + claim.getStatus() + ")");
         }
 
         claim.setStatus(ClaimStatus.ADMIN_REJECTED);
@@ -163,16 +203,23 @@ public class AdminClaimService {
 
         recordAudit(adminId, "CLAIM_REJECT", "claims", claimId, reason.trim(), null);
 
-        notificationService.notifyUser(
+        notificationService.create(
                 claim.getPatient().getId(),
-                "Claim Rejected",
-                "Your claim for " + claim.getListing().getCatalog().getDisplayName() +
-                        " was rejected: " + reason.trim(),
                 "CLAIM_REJECTED",
-                claim.getId()
+                "Claim Request Rejected",
+                "Your request for " + claim.getListing().getCatalog().getDisplayName() + " was not approved: " + reason.trim(),
+                saved.getId()
         );
 
-        log.info("Claim {} REJECTED by admin {}: {}", claimId, adminId, reason);
+        notificationService.create(
+                claim.getListing().getDonor().getId(),
+                "CLAIM_REJECTED",
+                "Claim Request Rejected",
+                "Request from patient " + claim.getPatient().getPublicAlias() + " was rejected by administrator.",
+                saved.getId()
+        );
+
+        log.info("Claim REJECTED: id={} by admin={}, reason={}", claimId, adminId, reason);
         return claimService.mapToResponse(saved);
     }
 
@@ -197,24 +244,106 @@ public class AdminClaimService {
 
         recordAudit(adminId, "CLAIM_ARRANGE_HANDOVER", "claims", claimId, handoverNote.trim(), null);
 
-        notificationService.notifyUser(
+        notificationService.create(
                 claim.getPatient().getId(),
+                "HANDOVER_ARRANGED",
                 "Handover Arranged",
                 "Handover instructions for your claim: " + handoverNote.trim(),
-                "HANDOVER_ARRANGED",
                 claim.getId()
         );
 
-        notificationService.notifyUser(
+        notificationService.create(
                 claim.getListing().getDonor().getId(),
+                "HANDOVER_ARRANGED",
                 "Handover Arranged",
                 "Handover instructions for patient " + claim.getPatient().getPublicAlias() + ": " + handoverNote.trim(),
-                "HANDOVER_ARRANGED",
                 claim.getId()
         );
 
         log.info("Handover ARRANGED for claim {} by admin {}", claimId, adminId);
         return claimService.mapToResponse(saved);
+    }
+
+    @Transactional
+    public ClaimResponse resolveIssue(UUID claimId, String action, String reason, UUID adminId) {
+        if (reason == null || reason.trim().isBlank()) {
+            throw new BadRequestException("Reason is required");
+        }
+
+        Claim claim = claimRepository.findById(claimId)
+                .orElseThrow(() -> new ResourceNotFoundException("Claim not found: " + claimId));
+
+        if (claim.getStatus() != ClaimStatus.ISSUE_REPORTED) {
+            throw new BadRequestException("Issues can only be resolved for ISSUE_REPORTED claims (current: " + claim.getStatus() + ")");
+        }
+
+        if ("CANCEL".equalsIgnoreCase(action)) {
+            Listing listing = listingRepository.findByIdWithPessimisticLock(claim.getListing().getId())
+                    .orElseThrow(() -> new ResourceNotFoundException("Listing not found: " + claim.getListing().getId()));
+
+            listing.setQuantityReserved(listing.getQuantityReserved() - claim.getQuantityRequested());
+            if (listing.getStatus() == ListingStatus.RESERVED &&
+                    listing.getQuantityAvailable() > 0 &&
+                    listing.getExpiryDate().isAfter(LocalDate.now())) {
+                listing.setStatus(ListingStatus.APPROVED);
+            }
+            listingRepository.save(listing);
+
+            claim.setStatus(ClaimStatus.CANCELLED);
+            claim.setCancelReason(reason.trim());
+            claim.setCancelledBy(adminId);
+            claim.setCancelledAt(Instant.now());
+
+            Claim saved = claimRepository.save(claim);
+
+            recordAudit(adminId, "CLAIM_RESOLVE_ISSUE_CANCEL", "claims", claimId, reason.trim(), null);
+
+            notificationService.create(
+                    claim.getPatient().getId(),
+                    "CLAIM_ISSUE_RESOLVED",
+                    "Claim Cancelled Following Issue",
+                    "Your claim has been cancelled by an administrator: " + reason.trim(),
+                    saved.getId()
+            );
+
+            notificationService.create(
+                    claim.getListing().getDonor().getId(),
+                    "CLAIM_ISSUE_RESOLVED",
+                    "Claim Cancelled Following Issue",
+                    "Claim by patient " + claim.getPatient().getPublicAlias() + " has been cancelled: " + reason.trim(),
+                    saved.getId()
+            );
+
+            return claimService.mapToResponse(saved);
+
+        } else if ("RESUME".equalsIgnoreCase(action)) {
+            claim.setStatus(ClaimStatus.HANDOVER_ARRANGED);
+            Claim saved = claimRepository.save(claim);
+
+            recordAudit(adminId, "CLAIM_RESOLVE_ISSUE_RESUME", "claims", claimId, reason.trim(), null);
+
+            notificationService.create(
+                    claim.getPatient().getId(),
+                    "CLAIM_ISSUE_RESOLVED",
+                    "Handover Resumed",
+                    "The issue has been resolved by an administrator and handover is resumed: " + reason.trim(),
+                    saved.getId()
+            );
+
+            notificationService.create(
+                    claim.getListing().getDonor().getId(),
+                    "CLAIM_ISSUE_RESOLVED",
+                    "Handover Resumed",
+                    "The issue for claim by patient " + claim.getPatient().getPublicAlias() +
+                            " has been resolved and handover is resumed: " + reason.trim(),
+                    saved.getId()
+            );
+
+            return claimService.mapToResponse(saved);
+
+        } else {
+            throw new BadRequestException("Invalid action: " + action + ". Must be CANCEL or RESUME");
+        }
     }
 
     @Transactional
@@ -255,11 +384,11 @@ public class AdminClaimService {
 
         recordAudit(adminId, "CLAIM_REQUEST_DOCTOR_CONFIRMATION", "claims", claimId, note, Map.of("doctorId", doctorId));
 
-        notificationService.notifyUser(
+        notificationService.create(
                 doctorId,
+                "CONFIRMATION_REQUESTED",
                 "Clinical Confirmation Requested",
                 "An administrator requested your clinical confirmation for a medicine claim.",
-                "CONFIRMATION_REQUESTED",
                 saved.getId()
         );
 

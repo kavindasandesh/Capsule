@@ -8,7 +8,7 @@ import org.springframework.stereotype.Service;
 public class LoggingEmailSender implements EmailSender {
 
     @Override
-    public void sendEmail(String toEmail, String subject, String body) {
-        log.info("[EMAIL STUB] Sending email to {}: subject='{}', body='{}'", toEmail, subject, body);
+    public void sendEmail(String toEmail, String type) {
+        log.info("[EMAIL STUB] Dispatched email notification of type='{}'", type);
     }
 }

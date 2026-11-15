@@ -2,7 +2,7 @@ package com.capsule.service;
 
 import com.capsule.domain.*;
 import com.capsule.dto.MatchedListingResponse;
-import com.capsule.exception.BadRequestException;
+import com.capsule.dto.PageResponse;
 import com.capsule.exception.ResourceNotFoundException;
 import com.capsule.repository.ClaimRepository;
 import com.capsule.repository.ListingPhotoRepository;
@@ -13,6 +13,8 @@ import com.capsule.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -24,7 +26,7 @@ import java.util.*;
 @RequiredArgsConstructor
 public class MatchingService {
 
-    @Value("${capsule.matching.handover-buffer-days:14}")
+    @Value("${capsule.listing.handover-buffer-days:${capsule.matching.handover-buffer-days:14}}")
     private int handoverBufferDays;
 
     private final ListingRepository listingRepository;
@@ -34,15 +36,23 @@ public class MatchingService {
     private final ClaimRepository claimRepository;
     private final UserRepository userRepository;
 
-    private static final List<ClaimStatus> COUNTING_STATUSES = List.of(
+    public static final List<ClaimStatus> COUNTING_STATUSES = List.of(
             ClaimStatus.REQUESTED,
             ClaimStatus.ADMIN_APPROVED,
             ClaimStatus.HANDOVER_ARRANGED,
-            ClaimStatus.COMPLETED
+            ClaimStatus.COMPLETED,
+            ClaimStatus.ISSUE_REPORTED
     );
 
     @Transactional(readOnly = true)
     public List<MatchedListingResponse> findMatchesForPrescriptionItem(UUID prescriptionId, UUID itemId, UUID patientId) {
+        User patient = userRepository.findById(patientId)
+                .orElseThrow(() -> new ResourceNotFoundException("Patient not found: " + patientId));
+
+        if (patient.isBlocked() || patient.getVerificationStatus() != VerificationStatus.APPROVED) {
+            throw new ResourceNotFoundException("Approved patient account required");
+        }
+
         Prescription prescription = prescriptionRepository.findById(prescriptionId)
                 .orElseThrow(() -> new ResourceNotFoundException("Prescription not found: " + prescriptionId));
 
@@ -51,24 +61,20 @@ public class MatchingService {
         }
 
         if (!"APPROVED".equalsIgnoreCase(prescription.getStatus())) {
-            throw new BadRequestException("Prescription is not APPROVED: " + prescription.getStatus());
+            throw new ResourceNotFoundException("Prescription is not APPROVED: " + prescription.getStatus());
         }
 
         if (prescription.getValidUntil().isBefore(LocalDate.now())) {
-            throw new BadRequestException("Prescription has expired on: " + prescription.getValidUntil());
+            throw new ResourceNotFoundException("Prescription has expired on: " + prescription.getValidUntil());
         }
 
         PrescriptionItem item = prescriptionItemRepository.findById(itemId)
                 .orElseThrow(() -> new ResourceNotFoundException("Prescription item not found: " + itemId));
 
         if (!item.getPrescription().getId().equals(prescriptionId)) {
-            throw new BadRequestException("Prescription item does not belong to prescription: " + prescriptionId);
+            throw new ResourceNotFoundException("Prescription item not found: " + itemId);
         }
 
-        User patient = userRepository.findById(patientId)
-                .orElseThrow(() -> new ResourceNotFoundException("Patient not found: " + patientId));
-
-        // Calculate remaining needed quantity for this prescription item
         int alreadyClaimed = claimRepository.sumClaimedQuantityByPrescriptionItem(itemId, COUNTING_STATUSES);
         int remainingNeeded = item.getQuantity() - alreadyClaimed;
         if (remainingNeeded <= 0) {
@@ -81,8 +87,9 @@ public class MatchingService {
 
         List<Listing> candidates = listingRepository.findCandidateListings(
                 patientId,
-                item.getCatalog().getId(),
+                item.getCatalogId(),
                 item.getDosageForm(),
+                item.getQuantityUnit(),
                 minExpiryDate
         );
 
@@ -96,8 +103,8 @@ public class MatchingService {
                 continue;
             }
 
-            int available = listing.getQuantityAvailable();
-            if (available <= 0) {
+            int unreserved = listing.getQuantityAvailable();
+            if (unreserved <= 0) {
                 continue;
             }
 
@@ -105,11 +112,14 @@ public class MatchingService {
             Double donorLon = listing.getDonor().getLongitude() != null ? listing.getDonor().getLongitude().doubleValue() : null;
 
             Double distanceKm = calculateHaversineDistanceKm(patientLat, patientLon, donorLat, donorLon);
-            boolean covers = available >= remainingNeeded;
+            boolean covers = unreserved >= remainingNeeded;
 
             List<UUID> photoIds = listingPhotoRepository.findByListingId(listing.getId()).stream()
                     .map(lp -> lp.getFile().getId())
                     .toList();
+
+            String pharmacyName = listing.getDonor().getDonorType() == DonorType.PHARMACY ?
+                    listing.getDonor().getPharmacyName() : null;
 
             MatchedListingResponse response = MatchedListingResponse.builder()
                     .listingId(listing.getId())
@@ -121,7 +131,7 @@ public class MatchingService {
                     .strengthValue(listing.getStrengthValue())
                     .strengthUnit(listing.getStrengthUnit())
                     .strengthLabel(listing.getStrengthLabel())
-                    .quantityAvailable(available)
+                    .quantityAvailable(unreserved)
                     .quantityTotal(listing.getQuantityTotal())
                     .quantityUnit(listing.getQuantityUnit())
                     .batchNumber(listing.getBatchNumber())
@@ -130,7 +140,9 @@ public class MatchingService {
                     .priceNote(listing.getPriceNote())
                     .packagingSealed(listing.isPackagingSealed())
                     .storageNote(listing.getStorageNote())
+                    .donorType(listing.getDonor().getDonorType())
                     .donorDistrict(listing.getDonor().getDistrict())
+                    .pharmacyName(pharmacyName)
                     .distanceKm(distanceKm)
                     .coversPrescribedQuantity(covers)
                     .photoFileIds(photoIds)
@@ -140,19 +152,67 @@ public class MatchingService {
         }
 
         // Rank candidates:
-        // 1. Coverage first (covers entire remaining needed quantity)
-        // 2. Distance (closest first, unknown nulls last)
-        // 3. Expiry date (earliest expiry first - FEFO)
+        // 1. Coverage first (unreserved quantity covers remaining need)
+        // 2. Haversine distance ascending (nulls last)
+        // 3. Earliest expiry
+        // 4. Deterministic tiebreak by listing id
         matchedResponses.sort(Comparator
                 .comparing(MatchedListingResponse::isCoversPrescribedQuantity, Comparator.reverseOrder())
                 .thenComparing(MatchedListingResponse::getDistanceKm, Comparator.nullsLast(Double::compareTo))
-                .thenComparing(MatchedListingResponse::getExpiryDate));
+                .thenComparing(MatchedListingResponse::getExpiryDate)
+                .thenComparing(MatchedListingResponse::getListingId));
 
         return matchedResponses;
     }
 
+    @Transactional(readOnly = true)
+    public PageResponse<MatchedListingResponse> searchPublicListings(
+            String q, UUID catalogId, String category, DosageForm dosageForm, Pageable pageable) {
+
+        LocalDate minExpiryDate = LocalDate.now().plusDays(handoverBufferDays);
+        String queryPattern = (q != null && !q.trim().isBlank()) ? "%" + q.trim().toLowerCase() + "%" : null;
+        String normalizedCategory = (category != null && !category.trim().isBlank()) ? category.trim().toLowerCase() : null;
+
+        Page<Listing> page = listingRepository.searchAvailableListings(
+                minExpiryDate, catalogId, normalizedCategory, dosageForm, queryPattern, pageable);
+
+        return PageResponse.of(page.map(listing -> {
+            String pharmacyName = listing.getDonor().getDonorType() == DonorType.PHARMACY ?
+                    listing.getDonor().getPharmacyName() : null;
+
+            List<UUID> photoIds = listingPhotoRepository.findByListingId(listing.getId()).stream()
+                    .map(lp -> lp.getFile().getId())
+                    .toList();
+
+            return MatchedListingResponse.builder()
+                    .listingId(listing.getId())
+                    .catalogId(listing.getCatalog().getId())
+                    .catalogCode(listing.getCatalog().getCode())
+                    .medicineName(listing.getCatalog().getDisplayName())
+                    .handlingClass(listing.getCatalog().getHandlingClass())
+                    .dosageForm(listing.getDosageForm())
+                    .strengthValue(listing.getStrengthValue())
+                    .strengthUnit(listing.getStrengthUnit())
+                    .strengthLabel(listing.getStrengthLabel())
+                    .quantityAvailable(listing.getQuantityAvailable())
+                    .quantityTotal(listing.getQuantityTotal())
+                    .quantityUnit(listing.getQuantityUnit())
+                    .batchNumber(listing.getBatchNumber())
+                    .expiryDate(listing.getExpiryDate())
+                    .listingType(listing.getListingType())
+                    .priceNote(listing.getPriceNote())
+                    .packagingSealed(listing.isPackagingSealed())
+                    .storageNote(listing.getStorageNote())
+                    .donorType(listing.getDonor().getDonorType())
+                    .donorDistrict(listing.getDonor().getDistrict())
+                    .pharmacyName(pharmacyName)
+                    .photoFileIds(photoIds)
+                    .build();
+        }));
+    }
+
     private boolean strengthMatches(PrescriptionItem item, Listing listing) {
-        if (item.getCatalog().isCombination()) {
+        if (listing.getCatalog().isCombination()) {
             if (item.getStrengthLabel() == null || listing.getStrengthLabel() == null) {
                 return false;
             }
@@ -171,7 +231,7 @@ public class MatchingService {
         if (lat1 == null || lon1 == null || lat2 == null || lon2 == null) {
             return null;
         }
-        final int R = 6371; // Earth's mean radius in km
+        final double R = 6371.0; // Earth mean radius in km
         double dLat = Math.toRadians(lat2 - lat1);
         double dLon = Math.toRadians(lon2 - lon1);
         double a = Math.sin(dLat / 2) * Math.sin(dLat / 2) +

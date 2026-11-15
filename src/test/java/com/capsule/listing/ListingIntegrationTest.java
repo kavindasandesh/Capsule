@@ -457,6 +457,26 @@ class ListingIntegrationTest {
                         .content(objectMapper.writeValueAsString(invalidCombo)))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.message").value(containsString("Combination products must use strength_label")));
+
+        // Non-combination specifying strength_label instead of value/unit is rejected
+        MedicineCatalog nonComboMed = catalogRepository.findByCode("CVD-04").orElseThrow();
+        CreateListingRequest invalidNonCombo = CreateListingRequest.builder()
+                .catalogId(nonComboMed.getId())
+                .strengthLabel("10 mg")
+                .dosageForm(DosageForm.TABLET)
+                .quantityTotal(30)
+                .quantityUnit(QuantityUnit.TABLET)
+                .expiryDate(LocalDate.now().plusMonths(12))
+                .listingType(ListingType.DONATE)
+                .photoFileIds(List.of(photoId))
+                .build();
+
+        mockMvc.perform(post("/api/v1/donor/listings")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .header("Authorization", "Bearer " + token)
+                        .content(objectMapper.writeValueAsString(invalidNonCombo)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value(containsString("Non-combination products must use strength_value and strength_unit")));
     }
 
     @Test
@@ -890,11 +910,14 @@ class ListingIntegrationTest {
 
         UUID listingId = UUID.fromString(objectMapper.readValue(res.getResponse().getContentAsString(), Map.class).get("id").toString());
 
-        // Simulate listing approval
+        // Simulate listing approval with special risk verification
         Listing listing = listingRepository.findById(listingId).orElseThrow();
         listing.setStatus(com.capsule.domain.ListingStatus.APPROVED);
         listing.setVerifiedBy(listing.getDonor());
         listing.setVerifiedAt(java.time.Instant.now());
+        listing.setSpecialRiskVerified(true);
+        listing.setSpecialRiskVerifiedBy(listing.getDonor());
+        listing.setSpecialRiskVerifiedAt(java.time.Instant.now());
         listingRepository.save(listing);
 
         // Edit critical field: batchNumber and expiryDate
@@ -911,12 +934,18 @@ class ListingIntegrationTest {
                 .andExpect(jsonPath("$.status").value("PENDING"))
                 .andExpect(jsonPath("$.verifiedBy").doesNotExist())
                 .andExpect(jsonPath("$.verifiedAt").doesNotExist())
+                .andExpect(jsonPath("$.specialRiskVerified").value(false))
+                .andExpect(jsonPath("$.specialRiskVerifiedBy").doesNotExist())
+                .andExpect(jsonPath("$.specialRiskVerifiedAt").doesNotExist())
                 .andExpect(jsonPath("$.batchNumber").value("BATCH-NEW-999"));
 
         Listing reloaded = listingRepository.findById(listingId).orElseThrow();
         assertThat(reloaded.getStatus()).isEqualTo(com.capsule.domain.ListingStatus.PENDING);
         assertThat(reloaded.getVerifiedBy()).isNull();
         assertThat(reloaded.getVerifiedAt()).isNull();
+        assertThat(reloaded.isSpecialRiskVerified()).isFalse();
+        assertThat(reloaded.getSpecialRiskVerifiedBy()).isNull();
+        assertThat(reloaded.getSpecialRiskVerifiedAt()).isNull();
     }
 
     @Test

@@ -28,14 +28,33 @@ class HealthControllerTest {
     private UserRepository userRepository;
 
     @Test
-    @DisplayName("GET /api/v1/health should return 200 OK with UP status")
+    @DisplayName("GET /api/v1/health should return 200 OK with UP status only")
     void shouldReturnHealthStatusUp() throws Exception {
         mockMvc.perform(get("/api/v1/health")
                         .accept(MediaType.APPLICATION_JSON))
                 .andExpect(status().isOk())
                 .andExpect(content().contentType(MediaType.APPLICATION_JSON))
                 .andExpect(jsonPath("$.status").value("UP"))
-                .andExpect(jsonPath("$.application").value("capsule-backend"))
-                .andExpect(jsonPath("$.timestamp").isNotEmpty());
+                .andExpect(jsonPath("$.application").doesNotExist())
+                .andExpect(jsonPath("$.profile").doesNotExist())
+                .andExpect(jsonPath("$.timestamp").doesNotExist());
+    }
+
+    @Test
+    @DisplayName("Public health response must contain status (UP or DOWN) with no paths, versions, error text, application, profile or timestamp")
+    void shouldContainStatusWithoutPathsVersionsOrErrorText() throws Exception {
+        mockMvc.perform(get("/api/v1/health")
+                        .accept(MediaType.APPLICATION_JSON))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value(org.hamcrest.Matchers.isOneOf("UP", "DOWN")))
+                .andExpect(jsonPath("$.application").doesNotExist())
+                .andExpect(jsonPath("$.profile").doesNotExist())
+                .andExpect(jsonPath("$.timestamp").doesNotExist())
+                .andExpect(jsonPath("$.path").doesNotExist())
+                .andExpect(jsonPath("$.version").doesNotExist())
+                .andExpect(jsonPath("$.error").doesNotExist())
+                .andExpect(jsonPath("$.message").doesNotExist())
+                .andExpect(jsonPath("$.stackTrace").doesNotExist())
+                .andExpect(jsonPath("$.trace").doesNotExist());
     }
 }
