@@ -51,14 +51,14 @@ public class AdminClaimService {
     }
 
     @Transactional(readOnly = true)
-    public PageResponse<ClaimResponse> getClaims(ClaimStatus status, Pageable pageable) {
-        Page<Claim> page;
-        if (status != null) {
-            page = claimRepository.findByStatusOrderByCreatedAtDesc(status, pageable);
-        } else {
-            page = claimRepository.findAll(pageable);
-        }
+    public PageResponse<ClaimResponse> getClaims(ClaimStatus status, Boolean urgent, Pageable pageable) {
+        Page<Claim> page = claimRepository.findAdminClaimsFilterable(status, urgent, pageable);
         return PageResponse.of(page.map(claimService::mapToResponse));
+    }
+
+    @Transactional(readOnly = true)
+    public PageResponse<ClaimResponse> getClaims(ClaimStatus status, Pageable pageable) {
+        return getClaims(status, null, pageable);
     }
 
     @Transactional(readOnly = true)
@@ -282,9 +282,12 @@ public class AdminClaimService {
                     .orElseThrow(() -> new ResourceNotFoundException("Listing not found: " + claim.getListing().getId()));
 
             listing.setQuantityReserved(listing.getQuantityReserved() - claim.getQuantityRequested());
-            if (listing.getStatus() == ListingStatus.RESERVED &&
+            boolean isExpired = !listing.getExpiryDate().isAfter(LocalDate.now());
+            if (isExpired && listing.getQuantityReserved() == 0) {
+                listing.setStatus(ListingStatus.EXPIRED);
+            } else if (listing.getStatus() == ListingStatus.RESERVED &&
                     listing.getQuantityAvailable() > 0 &&
-                    listing.getExpiryDate().isAfter(LocalDate.now())) {
+                    !isExpired) {
                 listing.setStatus(ListingStatus.APPROVED);
             }
             listingRepository.save(listing);

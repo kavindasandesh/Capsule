@@ -186,11 +186,15 @@ public class ClaimService {
 
     @Transactional
     public ClaimResponse cancelClaim(UUID claimId, UUID patientId, String reason) {
-        Claim claim = claimRepository.findById(claimId)
+        Claim claim = claimRepository.findByIdWithPessimisticLock(claimId)
                 .orElseThrow(() -> new ResourceNotFoundException("Claim not found: " + claimId));
 
-        if (!claim.getPatient().getId().equals(patientId)) {
+        if (patientId != null && !claim.getPatient().getId().equals(patientId)) {
             throw new ResourceNotFoundException("Claim not found: " + claimId);
+        }
+
+        if (patientId == null && claim.getStatus() != ClaimStatus.REQUESTED) {
+            throw new BadRequestException("System timeout can only cancel claims in REQUESTED status, current: " + claim.getStatus());
         }
 
         if (claim.getStatus() != ClaimStatus.REQUESTED &&
@@ -205,15 +209,18 @@ public class ClaimService {
                     .orElseThrow(() -> new ResourceNotFoundException("Listing not found: " + claim.getListing().getId()));
 
             listing.setQuantityReserved(listing.getQuantityReserved() - claim.getQuantityRequested());
-            if (listing.getStatus() == ListingStatus.RESERVED &&
+            boolean isExpired = !listing.getExpiryDate().isAfter(LocalDate.now());
+            if (isExpired && listing.getQuantityReserved() == 0) {
+                listing.setStatus(ListingStatus.EXPIRED);
+            } else if (listing.getStatus() == ListingStatus.RESERVED &&
                     listing.getQuantityAvailable() > 0 &&
-                    listing.getExpiryDate().isAfter(LocalDate.now())) {
+                    !isExpired) {
                 listing.setStatus(ListingStatus.APPROVED);
             }
             listingRepository.save(listing);
         }
 
-        String cancelReason = (reason != null && !reason.trim().isBlank()) ? reason.trim() : "Cancelled by patient";
+        String cancelReason = (reason != null && !reason.trim().isBlank()) ? reason.trim() : (patientId != null ? "Cancelled by patient" : "Cancelled by system");
         claim.setStatus(ClaimStatus.CANCELLED);
         claim.setCancelReason(cancelReason);
         claim.setCancelledBy(patientId);
@@ -231,7 +238,18 @@ public class ClaimService {
                 saved.getId()
         );
 
-        log.info("Claim cancelled: id={} by patient={}", claimId, patientId);
+        // If cancelled by system, also notify patient
+        if (patientId == null) {
+            notificationService.create(
+                    claim.getPatient().getId(),
+                    "CLAIM_CANCELLED",
+                    "Claim Request Cancelled",
+                    "Your request for " + claim.getListing().getCatalog().getDisplayName() + " has been cancelled: " + cancelReason,
+                    saved.getId()
+            );
+        }
+
+        log.info("Claim cancelled: id={} by {}", claimId, patientId != null ? patientId : "SYSTEM");
         return mapToResponse(saved);
     }
 

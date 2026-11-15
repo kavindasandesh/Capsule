@@ -195,7 +195,9 @@ public class ListingService {
         Listing listing = listingRepository.findByIdAndDonorId(listingId, donorId)
                 .orElseThrow(() -> new ResourceNotFoundException("Listing not found or access denied: " + listingId));
 
-        if (listing.getStatus() != ListingStatus.PENDING && listing.getStatus() != ListingStatus.APPROVED) {
+        if (listing.getStatus() != ListingStatus.PENDING &&
+            listing.getStatus() != ListingStatus.APPROVED &&
+            listing.getStatus() != ListingStatus.REJECTED) {
             throw new BadRequestException("Listing cannot be updated in status: " + listing.getStatus());
         }
 
@@ -206,6 +208,7 @@ public class ListingService {
         }
 
         boolean wasApproved = listing.getStatus() == ListingStatus.APPROVED;
+        boolean wasRejected = listing.getStatus() == ListingStatus.REJECTED;
         boolean criticalFieldChanged = false;
 
         // 1. Expiry date
@@ -287,7 +290,35 @@ public class ListingService {
         }
 
         // Once a listing is APPROVED, changes to expiry_date, batch_number, strength, dosage_form or quantity_total send it back to PENDING (clearing verified_by/at and special-risk fields)
-        if (wasApproved && criticalFieldChanged) {
+        if (wasRejected) {
+            // Every creation validation runs again
+            validateShelfLife(listing.getExpiryDate());
+            validateAllowedDosageForm(listing.getCatalog().getId(), listing.getDosageForm(), listing.getCatalog().getCode());
+            quantityUnitValidator.validate(listing.getDosageForm(), listing.getQuantityUnit());
+            if ("NOT_REGISTERED".equalsIgnoreCase(listing.getCatalog().getNmraStatus())) {
+                throw new BadRequestException("Medicines not registered with NMRA cannot be listed on CAPSULE");
+            }
+            if ("C".equalsIgnoreCase(listing.getCatalog().getHandlingClass())) {
+                throw new BadRequestException("Handling class C medicines cannot be listed");
+            }
+            if ("B".equalsIgnoreCase(listing.getCatalog().getHandlingClass()) && listing.getDonor().getDonorType() != DonorType.PHARMACY) {
+                throw new BadRequestException("Handling class B medicines can only be donated by verified PHARMACY donors");
+            }
+            strengthNormalizer.validateMutualExclusivity(
+                    listing.getCatalog().isCombination(),
+                    listing.getStrengthValue(),
+                    listing.getStrengthUnit(),
+                    listing.getStrengthLabel());
+
+            listing.setStatus(ListingStatus.PENDING);
+            listing.setRejectionReason(null);
+            listing.setVerifiedBy(null);
+            listing.setVerifiedAt(null);
+            listing.setSpecialRiskVerified(false);
+            listing.setSpecialRiskVerifiedBy(null);
+            listing.setSpecialRiskVerifiedAt(null);
+            log.info("REJECTED listing {} returned to PENDING after donor edits", listingId);
+        } else if (wasApproved && criticalFieldChanged) {
             listing.setStatus(ListingStatus.PENDING);
             listing.setVerifiedBy(null);
             listing.setVerifiedAt(null);

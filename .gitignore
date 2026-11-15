@@ -36,3 +36,7 @@ target/
 ### OS ###
 .DS_Store
 Thumbs.db
+
+### Local runtime storage ###
+storage/
+

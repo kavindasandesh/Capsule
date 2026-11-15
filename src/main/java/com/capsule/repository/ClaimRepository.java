@@ -11,6 +11,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
+import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
@@ -47,6 +48,36 @@ public interface ClaimRepository extends JpaRepository<Claim, UUID> {
         ORDER BY p.urgent DESC, c.createdAt ASC
     """)
     Page<Claim> findPendingClaimsUrgentFirst(Pageable pageable);
+
+    @Query("""
+        SELECT c FROM Claim c
+        JOIN c.prescriptionItem pi
+        JOIN pi.prescription p
+        WHERE (:status IS NULL OR c.status = :status)
+          AND (:urgent IS NULL OR p.urgent = :urgent)
+        ORDER BY p.urgent DESC, c.createdAt ASC
+    """)
+    Page<Claim> findAdminClaimsFilterable(
+            @Param("status") ClaimStatus status,
+            @Param("urgent") Boolean urgent,
+            Pageable pageable
+    );
+
+    @Query("""
+        SELECT c FROM Claim c
+        WHERE c.status = 'REQUESTED'
+          AND c.createdAt < :cutoff
+        ORDER BY c.createdAt ASC
+    """)
+    Page<Claim> findStaleRequestedClaims(@Param("cutoff") Instant cutoff, Pageable pageable);
+
+    @Query("""
+        SELECT c FROM Claim c
+        WHERE c.listing.id = :listingId
+          AND c.status IN ('ADMIN_APPROVED', 'HANDOVER_ARRANGED')
+        ORDER BY c.createdAt ASC
+    """)
+    List<Claim> findActiveReservedClaimsByListingId(@Param("listingId") UUID listingId);
 
     Page<Claim> findByStatusOrderByCreatedAtDesc(ClaimStatus status, Pageable pageable);
 

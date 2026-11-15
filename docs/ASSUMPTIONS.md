@@ -194,3 +194,19 @@ This file records every assumption made during implementation. Review and update
 62. **Handover Confirmation Concurrency & Race Condition Prevention**:
     Handover confirmations from patient and donor (`confirmHandoverByParty`) utilize pessimistic write locking on the claim entity (`findByIdWithPessimisticLock`). This guarantees serialized execution and prevents lost-update anomalies when both counterparties submit physical handover confirmations simultaneously.
 
+63. **Scheduled Background Jobs and Audit Isolation**:
+    Automated background tasks in `com.capsule.jobs` execute as automated system maintenance routines without acting on behalf of a specific human administrator. Consequently, system-driven actions (such as automated request timeout cancellation via `StaleClaimRequestJob` and automated listing expiration via `ListingExpiryJob`) do not write to the `audit_logs` table (which is reserved exclusively for traceable administrative user actions). System transitions set `cancelled_by = null`, `issue_reported_by = null`, and issue system notifications to affected parties with appropriate public alias masking.
+
+64. **Prescription Non-Resubmission**:
+    Prescriptions rejected during medical/administrative verification cannot be edited or resubmitted in place. Patients must submit a new prescription with updated file documentation to ensure audit integrity of clinical history.
+
+65. **User Verification Resubmission Policy**:
+    Users whose identity verification is rejected by an administrator can resubmit their verification via `POST /api/v1/users/me/resubmit` up to a maximum of 3 attempts (`capsule.verification.max-resubmissions = 3`). Resubmission requires at least one newly uploaded NIC document created strictly after the user's rejection timestamp (`verified_at`). Upon successful resubmission, the user's status resets to `PENDING`, previous rejection reasons and verification metadata are cleared, and `resubmission_count` increments.
+
+66. **User Reports and Administrative Lifecycle**:
+    Users can submit reports (`SUSPICIOUS_LISTING` or `SUSPICIOUS_USER`) with rate limiting (max 10/day) and partial unique constraints preventing duplicate active reports. Resolving a report with `REJECT_LISTING` directly transitions the listing to `REJECTED` status and sets the rejection note. Resolving with `BLOCK_USER` initiates the comprehensive account suspension cascade from Phase 5. All report resolutions record an audit log in the same transaction and notify the reporter with generic non-identifying messaging.
+
+67. **Admin Summary Reports Aggregation via Native SQL**:
+    All management summary reports (`/api/v1/admin/reports/...`) utilize native SQL queries via `JdbcTemplate` to perform in-database grouping and aggregation without hydrating JPA entities into heap memory. Date range filtering enforces a maximum interval of 366 days (defaulting to 30 days when omitted).
+
+

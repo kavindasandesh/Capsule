@@ -68,6 +68,10 @@ public class User extends BaseAuditableEntity {
     @Column(name = "verified_at")
     private Instant verifiedAt;
 
+    @Column(name = "resubmission_count", nullable = false)
+    @Builder.Default
+    private int resubmissionCount = 0;
+
     @Column(name = "is_blocked", nullable = false)
     @Builder.Default
     private boolean isBlocked = false;

@@ -47,4 +47,17 @@ public class UserController {
             @Valid @RequestBody UpdateProfileRequest request) {
         return ResponseEntity.ok(userService.updateProfile(principal.getId(), request));
     }
+
+    @PostMapping("/me/resubmit")
+    @PreAuthorize("isAuthenticated()")
+    @Operation(summary = "Resubmit for verification", description = "Allows a rejected user to resubmit their profile for verification after uploading a new NIC document")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "User verification resubmitted successfully and transitioned to PENDING"),
+            @ApiResponse(responseCode = "400", description = "Not in REJECTED status, max resubmissions reached, or no new NIC file uploaded"),
+            @ApiResponse(responseCode = "401", description = "Unauthenticated"),
+            @ApiResponse(responseCode = "403", description = "Blocked user cannot resubmit")
+    })
+    public ResponseEntity<UserResponse> resubmitVerification(@AuthenticationPrincipal UserPrincipal principal) {
+        return ResponseEntity.ok(userService.resubmitVerification(principal.getId()));
+    }
 }

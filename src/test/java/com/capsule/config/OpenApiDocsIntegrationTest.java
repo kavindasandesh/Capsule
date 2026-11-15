@@ -43,7 +43,7 @@ class OpenApiDocsIntegrationTest {
     @Test
     @DisplayName("OpenAPI /v3/api-docs is publicly reachable and documents auth, user, file, prescription and catalog endpoints")
     void shouldExposeAuthAndUserEndpointsInApiDocs() throws Exception {
-        mockMvc.perform(get("/v3/api-docs"))
+        org.springframework.test.web.servlet.MvcResult result = mockMvc.perform(get("/v3/api-docs"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.paths['/api/v1/auth/register']").exists())
                 .andExpect(jsonPath("$.paths['/api/v1/auth/login']").exists())
@@ -58,7 +58,34 @@ class OpenApiDocsIntegrationTest {
                 .andExpect(jsonPath("$.paths['/api/v1/catalog']").exists())
                 .andExpect(jsonPath("$.paths['/api/v1/catalog/{id}']").exists())
                 .andExpect(jsonPath("$.paths['/api/v1/admin/catalog']").exists())
-                .andExpect(jsonPath("$.components.securitySchemes.bearerAuth").exists());
+                .andExpect(jsonPath("$.paths['/api/v1/admin/claims']").exists())
+                .andExpect(jsonPath("$.paths['/api/v1/reports']").exists())
+                .andExpect(jsonPath("$.paths['/api/v1/reports/mine']").exists())
+                .andExpect(jsonPath("$.paths['/api/v1/admin/user-reports']").exists())
+                .andExpect(jsonPath("$.paths['/api/v1/admin/user-reports/{id}']").exists())
+                .andExpect(jsonPath("$.paths['/api/v1/admin/user-reports/{id}/review']").exists())
+                .andExpect(jsonPath("$.paths['/api/v1/admin/user-reports/{id}/resolve']").exists())
+                .andExpect(jsonPath("$.paths['/api/v1/admin/reports/verifications']").exists())
+                .andExpect(jsonPath("$.paths['/api/v1/admin/reports/listings']").exists())
+                .andExpect(jsonPath("$.paths['/api/v1/admin/reports/handovers']").exists())
+                .andExpect(jsonPath("$.paths['/api/v1/admin/reports/user-reports']").exists())
+                .andExpect(jsonPath("$.paths['/api/v1/users/me/resubmit']").exists())
+                .andExpect(jsonPath("$.components.securitySchemes.bearerAuth").exists())
+                .andReturn();
+
+        System.out.println("OPENAPI_DOCS_PATHS_START");
+        com.fasterxml.jackson.databind.JsonNode rootNode = new com.fasterxml.jackson.databind.ObjectMapper().readTree(result.getResponse().getContentAsString());
+        java.util.Iterator<String> fieldNames = rootNode.get("paths").fieldNames();
+        while (fieldNames.hasNext()) {
+            String path = fieldNames.next();
+            com.fasterxml.jackson.databind.JsonNode pathNode = rootNode.get("paths").get(path);
+            java.util.Iterator<String> methodNames = pathNode.fieldNames();
+            while (methodNames.hasNext()) {
+                String method = methodNames.next().toUpperCase();
+                System.out.println(method + " " + path);
+            }
+        }
+        System.out.println("OPENAPI_DOCS_PATHS_END");
     }
 
     @Test

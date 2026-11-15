@@ -35,11 +35,12 @@ public class AdminClaimController {
     }
 
     @GetMapping
-    @Operation(summary = "List all claims", description = "Retrieve paginated list of claims filterable by status")
+    @Operation(summary = "List all claims", description = "Retrieve paginated list of claims filterable by status and urgency (ordered urgent first, then oldest)")
     public ResponseEntity<PageResponse<ClaimResponse>> getClaims(
             @RequestParam(required = false) ClaimStatus status,
-            @PageableDefault(size = 20, sort = "createdAt", direction = Sort.Direction.DESC) Pageable pageable) {
-        return ResponseEntity.ok(adminClaimService.getClaims(status, pageable));
+            @RequestParam(required = false) Boolean urgent,
+            @PageableDefault(size = 20) Pageable pageable) {
+        return ResponseEntity.ok(adminClaimService.getClaims(status, urgent, pageable));
     }
 
     @GetMapping("/{id}")

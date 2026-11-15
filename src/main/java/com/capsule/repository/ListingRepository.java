@@ -97,4 +97,12 @@ public interface ListingRepository extends JpaRepository<Listing, UUID> {
 
     @Query("SELECT l FROM Listing l WHERE l.donor.id = :donorId AND l.status = 'APPROVED' AND l.quantityReserved = 0")
     List<Listing> findApprovedListingsWithZeroReservedByDonorId(@Param("donorId") UUID donorId);
+
+    @Query("""
+        SELECT l FROM Listing l
+        WHERE l.expiryDate <= :today
+          AND l.status IN ('PENDING', 'APPROVED', 'RESERVED')
+        ORDER BY l.createdAt ASC
+    """)
+    Page<Listing> findExpiredPendingOrApprovedListings(@Param("today") LocalDate today, Pageable pageable);
 }

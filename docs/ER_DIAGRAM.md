@@ -1,4 +1,4 @@
-# CAPSULE — Entity-Relationship Diagram (v4)
+# CAPSULE — Entity-Relationship Diagram (v5)
 
 ```mermaid
 erDiagram
@@ -26,6 +26,7 @@ erDiagram
         varchar doctor_council_reg_no
         varchar public_alias UK "PT-XXXX random"
         integer failed_login_count "default 0"
+        integer resubmission_count "default 0"
         timestamptz locked_until
         timestamptz created_at
         timestamptz updated_at
@@ -216,6 +217,7 @@ erDiagram
         uuid reporter_id FK
         uuid reported_user_id FK
         uuid reported_listing_id FK
+        uuid claim_id FK "claims"
         varchar report_type "SUSPICIOUS_LISTING SUSPICIOUS_USER"
         text description
         varchar status "OPEN REVIEWED RESOLVED DISMISSED"
@@ -268,6 +270,7 @@ erDiagram
     users ||--o{ reports : "reported user"
     users ||--o{ reports : "admin reviews"
     listings ||--o{ reports : "reported listing"
+    claims ||--o{ reports : "references claim"
 ```
 
 ## Key Constraints
@@ -283,6 +286,8 @@ erDiagram
 | **listing_photos** | `UNIQUE(file_id)` |
 | **users** | Partial UNIQUE on `nic_number WHERE nic_number IS NOT NULL` |
 | **reports** | CHECK: target FK matches report_type |
+| **reports** | Partial UNIQUE `(reporter_id, reported_listing_id)` WHERE status IN ('OPEN', 'REVIEWED') AND reported_listing_id IS NOT NULL |
+| **reports** | Partial UNIQUE `(reporter_id, reported_user_id)` WHERE status IN ('OPEN', 'REVIEWED') AND reported_user_id IS NOT NULL |
 | **audit_logs** | Append-only: trigger blocks UPDATE and DELETE |
 
 ## Claim Status Sets

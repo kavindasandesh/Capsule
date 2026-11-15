@@ -63,4 +63,7 @@ public class UserResponse {
 
     @Schema(description = "Account creation timestamp")
     private Instant createdAt;
+
+    @Schema(description = "Count of resubmissions following rejection")
+    private int resubmissionCount;
 }
