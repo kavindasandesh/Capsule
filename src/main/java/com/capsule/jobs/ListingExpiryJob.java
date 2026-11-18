@@ -48,13 +48,16 @@ public class ListingExpiryJob {
     public int processListingExpiries(Instant now) {
         LocalDate today = LocalDate.ofInstant(now, clock.getZone());
         int totalProcessed = 0;
+        int pageNumber = 0;
 
         while (true) {
             final int[] batchProcessed = {0};
+            final int[] transitionedOutOfQuery = {0};
             final boolean[] hasMore = {false};
             try {
+                final int currentPage = pageNumber;
                 transactionTemplate.executeWithoutResult(status -> {
-                    Page<Listing> page = listingRepository.findExpiredPendingOrApprovedListings(today, PageRequest.of(0, BATCH_SIZE));
+                    Page<Listing> page = listingRepository.findExpiredPendingOrApprovedListings(today, PageRequest.of(currentPage, BATCH_SIZE));
                     if (page.isEmpty()) {
                         return;
                     }
@@ -73,6 +76,7 @@ public class ListingExpiryJob {
                                     listing.getId()
                             );
                             batchProcessed[0]++;
+                            transitionedOutOfQuery[0]++;
                         } else {
                             // quantity_reserved > 0: keep listing, move active claims to ISSUE_REPORTED
                             List<Claim> activeClaims = claimRepository.findActiveReservedClaimsByListingId(listing.getId());
@@ -108,13 +112,19 @@ public class ListingExpiryJob {
                 });
 
                 totalProcessed += batchProcessed[0];
+
+                if (!hasMore[0]) {
+                    break;
+                }
+                if (transitionedOutOfQuery[0] == 0) {
+                    pageNumber++;
+                }
             } catch (Exception e) {
                 log.error("Error processing batch of expired listings: {}", e.getMessage(), e);
-                break;
-            }
-
-            if (!hasMore[0] || batchProcessed[0] == 0) {
-                break;
+                pageNumber++;
+                if (!hasMore[0]) {
+                    break;
+                }
             }
         }
 

@@ -46,14 +46,16 @@ public class StaleClaimRequestJob {
     public int processStaleClaims(Instant now) {
         Instant cutoff = now.minus(timeoutDays, ChronoUnit.DAYS);
         int totalProcessed = 0;
+        int pageNumber = 0;
 
         while (true) {
-            Page<Claim> page = claimRepository.findStaleRequestedClaims(cutoff, PageRequest.of(0, BATCH_SIZE));
+            Page<Claim> page = claimRepository.findStaleRequestedClaims(cutoff, PageRequest.of(pageNumber, BATCH_SIZE));
             if (page.isEmpty()) {
                 break;
             }
 
             List<Claim> batch = page.getContent();
+            boolean hasMore = (page.getNumberOfElements() == BATCH_SIZE);
             try {
                 int batchProcessed = transactionTemplate.execute(status -> {
                     int count = 0;
@@ -68,12 +70,15 @@ public class StaleClaimRequestJob {
                     return count;
                 });
                 totalProcessed += batchProcessed;
+                if (batchProcessed == 0) {
+                    pageNumber++;
+                }
             } catch (Exception e) {
                 log.error("Error processing batch of stale claims: {}", e.getMessage());
-                break;
+                pageNumber++;
             }
 
-            if (page.getNumberOfElements() < BATCH_SIZE) {
+            if (!hasMore) {
                 break;
             }
         }

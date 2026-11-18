@@ -44,7 +44,7 @@ public class AdminUserReportController {
         return ResponseEntity.ok(userReportService.getAdminReportDetail(id));
     }
 
-    @PostMapping(value = {"/{id}/review", "/{id}/start-review"})
+    @PostMapping("/{id}/start-review")
     @Operation(summary = "Start review of report", description = "Transition report from OPEN to REVIEWED status")
     public ResponseEntity<AdminReportResponse> startReview(
             @PathVariable UUID id,

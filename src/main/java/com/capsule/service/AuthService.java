@@ -139,7 +139,7 @@ public class AuthService {
 
         // Locked account returns the same generic 401 error response
         if (user.isAccountLocked()) {
-            log.warn("Login attempt rejected for locked account: {}", normalizedEmail);
+            log.warn("Login attempt rejected for locked account ID: {}", user.getId());
             throw new BadCredentialsException("Invalid email or password");
         }
 
@@ -152,8 +152,8 @@ public class AuthService {
             user.setFailedLoginCount(newFailedCount);
             if (newFailedCount >= maxFailedLogins) {
                 user.setLockedUntil(Instant.now().plus(Duration.ofMinutes(lockoutDurationMinutes)));
-                log.warn("User {} exceeded max failed logins ({}). Account locked for {} minutes",
-                        normalizedEmail, newFailedCount, lockoutDurationMinutes);
+                log.warn("User ID {} exceeded max failed logins ({}). Account locked for {} minutes",
+                        user.getId(), newFailedCount, lockoutDurationMinutes);
             }
             userRepository.save(user);
             throw new BadCredentialsException("Invalid email or password");

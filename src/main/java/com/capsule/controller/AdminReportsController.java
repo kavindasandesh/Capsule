@@ -21,7 +21,7 @@ public class AdminReportsController {
 
     private final AdminReportsService adminReportsService;
 
-    @GetMapping(value = {"/verifications-summary", "/verifications"})
+    @GetMapping("/verifications-summary")
     @Operation(summary = "Verifications summary report", description = "Aggregate statistics on users, prescriptions, and listings verifications")
     public ResponseEntity<VerificationsSummaryReport> getVerificationsSummary(
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate dateFrom,
@@ -29,7 +29,7 @@ public class AdminReportsController {
         return ResponseEntity.ok(adminReportsService.getVerificationsSummary(dateFrom, dateTo));
     }
 
-    @GetMapping(value = {"/listings-summary", "/listings"})
+    @GetMapping("/listings-summary")
     @Operation(summary = "Listings summary report", description = "Aggregate statistics on medicine listings status, handling classes, and upcoming expiries")
     public ResponseEntity<ListingsSummaryReport> getListingsSummary(
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate dateFrom,
@@ -37,7 +37,7 @@ public class AdminReportsController {
         return ResponseEntity.ok(adminReportsService.getListingsSummary(dateFrom, dateTo));
     }
 
-    @GetMapping(value = {"/handovers-summary", "/handovers"})
+    @GetMapping("/handovers-summary")
     @Operation(summary = "Handovers summary report", description = "Aggregate statistics on medicine claims, completed handovers, categories, and stuck claims")
     public ResponseEntity<HandoversSummaryReport> getHandoversSummary(
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate dateFrom,
@@ -45,7 +45,7 @@ public class AdminReportsController {
         return ResponseEntity.ok(adminReportsService.getHandoversSummary(dateFrom, dateTo));
     }
 
-    @GetMapping(value = {"/user-reports-summary", "/user-reports"})
+    @GetMapping("/user-reports-summary")
     @Operation(summary = "User reports summary report", description = "Aggregate statistics on suspicious user/listing reports and resolution performance")
     public ResponseEntity<UserReportsSummaryReport> getUserReportsSummary(
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate dateFrom,

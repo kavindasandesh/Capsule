@@ -20,6 +20,11 @@ public interface StoredFileRepository extends JpaRepository<StoredFile, UUID> {
 
     boolean existsByOwnerIdAndPurpose(UUID ownerId, FilePurpose purpose);
 
+    long countByOwnerIdAndCreatedAtGreaterThanEqual(UUID ownerId, java.time.Instant since);
+
+    @Query("SELECT COALESCE(SUM(f.sizeBytes), 0) FROM StoredFile f WHERE f.ownerId = :ownerId")
+    long sumSizeBytesByOwnerId(UUID ownerId);
+
     /**
      * Check if a file is already attached to a prescription (via prescription_files).
      */

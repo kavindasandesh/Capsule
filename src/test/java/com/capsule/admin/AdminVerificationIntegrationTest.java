@@ -29,6 +29,7 @@ import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.notNullValue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.reset;
@@ -820,5 +821,114 @@ class AdminVerificationIntegrationTest {
                         .header("Authorization", "Bearer " + adminToken))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.message").value(containsString("doctor confirmation is pending")));
+    }
+
+    @Test
+    @DisplayName("Admin user list and get detail: filterable by status/role, paginated, and enforces admin-only access")
+    void shouldAllowAdminToListAndFilterUsersWithPaginationAndEnforceAdminOnly() throws Exception {
+        String adminToken = getAdminToken();
+        String patientToken = getUserToken("pat_list_filter@capsule.lk", "StrongPass123!", UserRole.PATIENT, null, true);
+        User patientUser = userRepository.findByEmail("pat_list_filter@capsule.lk").orElseThrow();
+
+        // 1. Non-admin access to GET /api/v1/admin/users returns 403
+        mockMvc.perform(get("/api/v1/admin/users")
+                        .header("Authorization", "Bearer " + patientToken))
+                .andExpect(status().isForbidden());
+
+        // 2. Admin access with pagination and filters
+        mockMvc.perform(get("/api/v1/admin/users")
+                        .param("status", "APPROVED")
+                        .param("role", "PATIENT")
+                        .param("page", "0")
+                        .param("size", "10")
+                        .header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content", notNullValue()))
+                .andExpect(jsonPath("$.pageNumber").value(0))
+                .andExpect(jsonPath("$.pageSize").value(10));
+
+        // 3. Admin get user detail
+        mockMvc.perform(get("/api/v1/admin/users/" + patientUser.getId())
+                        .header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(patientUser.getId().toString()))
+                .andExpect(jsonPath("$.email").value(patientUser.getEmail()));
+
+        // 4. Nonexistent user -> 404
+        mockMvc.perform(get("/api/v1/admin/users/" + UUID.randomUUID())
+                        .header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    @DisplayName("Admin prescription list and get detail: filterable by status, paginated, and enforces admin-only access")
+    void shouldAllowAdminToListAndFilterPrescriptionsWithPaginationAndEnforceAdminOnly() throws Exception {
+        String adminToken = getAdminToken();
+        String patientToken = getUserToken("pat_rx_admin_list@capsule.lk", "StrongPass123!", UserRole.PATIENT, null, true);
+        UUID rxId = createTestPrescription(patientToken);
+
+        // 1. Non-admin access to GET /api/v1/admin/prescriptions returns 403
+        mockMvc.perform(get("/api/v1/admin/prescriptions")
+                        .header("Authorization", "Bearer " + patientToken))
+                .andExpect(status().isForbidden());
+
+        // 2. Admin access with pagination and status filter
+        mockMvc.perform(get("/api/v1/admin/prescriptions")
+                        .param("status", "PENDING")
+                        .param("page", "0")
+                        .param("size", "10")
+                        .header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content", notNullValue()))
+                .andExpect(jsonPath("$.pageNumber").value(0))
+                .andExpect(jsonPath("$.pageSize").value(10));
+
+        // 3. Admin get prescription detail
+        mockMvc.perform(get("/api/v1/admin/prescriptions/" + rxId)
+                        .header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(rxId.toString()))
+                .andExpect(jsonPath("$.status").value("PENDING"));
+
+        // 4. Nonexistent prescription -> 404
+        mockMvc.perform(get("/api/v1/admin/prescriptions/" + UUID.randomUUID())
+                        .header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    @DisplayName("Admin listing list and get detail: filterable by status, paginated, and enforces admin-only access")
+    void shouldAllowAdminToListAndFilterListingsWithPaginationAndEnforceAdminOnly() throws Exception {
+        String adminToken = getAdminToken();
+        String donToken = getUserToken("don_list_admin_queue@capsule.lk", "StrongPass123!", UserRole.DONOR, null, true);
+        UUID listingId = createTestListing(donToken, "CVD-04", DosageForm.TABLET, QuantityUnit.TABLET);
+
+        // 1. Non-admin access to GET /api/v1/admin/listings returns 403
+        mockMvc.perform(get("/api/v1/admin/listings")
+                        .header("Authorization", "Bearer " + donToken))
+                .andExpect(status().isForbidden());
+
+        // 2. Admin access with pagination and status filter
+        mockMvc.perform(get("/api/v1/admin/listings")
+                        .param("status", "PENDING")
+                        .param("page", "0")
+                        .param("size", "10")
+                        .header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content", notNullValue()))
+                .andExpect(jsonPath("$.pageNumber").value(0))
+                .andExpect(jsonPath("$.pageSize").value(10));
+
+        // 3. Admin get listing detail
+        mockMvc.perform(get("/api/v1/admin/listings/" + listingId)
+                        .header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(listingId.toString()))
+                .andExpect(jsonPath("$.status").value("PENDING"));
+
+        // 4. Nonexistent listing -> 404
+        mockMvc.perform(get("/api/v1/admin/listings/" + UUID.randomUUID())
+                        .header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isNotFound());
     }
 }

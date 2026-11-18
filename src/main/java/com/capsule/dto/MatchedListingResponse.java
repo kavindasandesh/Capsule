@@ -48,4 +48,8 @@ public class MatchedListingResponse {
     public int getUnreservedQuantity() {
         return quantityAvailable;
     }
+
+    public void setUnreservedQuantity(int unreservedQuantity) {
+        this.quantityAvailable = unreservedQuantity;
+    }
 }

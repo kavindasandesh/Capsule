@@ -209,4 +209,17 @@ This file records every assumption made during implementation. Review and update
 67. **Admin Summary Reports Aggregation via Native SQL**:
     All management summary reports (`/api/v1/admin/reports/...`) utilize native SQL queries via `JdbcTemplate` to perform in-database grouping and aggregation without hydrating JPA entities into heap memory. Date range filtering enforces a maximum interval of 366 days (defaulting to 30 days when omitted).
 
+68. **Strict Jackson Deserialization (Mass Assignment Prevention)**:
+    `spring.jackson.deserialization.fail-on-unknown-properties` is enabled (`true`). Request payloads containing unmapped or privileged fields (e.g. `role`, `verificationStatus`, `isBlocked`, `verifiedBy`) fail deserialization immediately with HTTP 400 Bad Request ("Unrecognized field: ...") via `GlobalExceptionHandler`, preventing mass assignment at the gateway layer.
+
+69. **In-Memory Sliding-Window Rate Limiting**:
+    Authentication routes (`/api/v1/auth/login`, `/api/v1/auth/register`, `/api/v1/auth/refresh`) enforce dual-tier sliding-window rate limits (per-IP and per-account/email) returning HTTP 429 Too Many Requests with standard `Retry-After` headers. In-memory tracking (`RateLimiterService`) uses thread-safe timestamp deques. Reverse proxy client IP forwarding is respected when `capsule.security.trust-proxy = true` via `X-Forwarded-For`. A distributed rate limiter (e.g., Redis) is planned for multi-replica deployments.
+
+70. **Account Lockout vs Email Rate Limiting Defense**:
+    Authentication abuse is defended at two distinct levels: sliding-window email rate limiting provides short-term throttling against automated credential stuffing without locking the victim's account, while persistent failed-attempt tracking triggers administrative account locking (`is_blocked = true`) after exceeding defined thresholds.
+
+71. **Explicit Public Allowlist and Strict Zero-Trust Authorization**:
+    Only explicitly listed endpoints are accessible unauthenticated: `/api/v1/auth/register`, `/api/v1/auth/login`, `/api/v1/auth/refresh`, `/api/v1/auth/logout`, `/actuator/health`, and Swagger/OpenAPI docs in dev profiles. All other endpoints strictly require a valid JWT Bearer token and reject unauthenticated requests with HTTP 401 Unauthorized. Handler mapping sweeps automatically assert that any new unclassified endpoint fails the authorization test suite.
+
+
 

@@ -47,15 +47,17 @@ public class OrphanFileCleanupJob {
     public int processOrphanFiles(Instant now) {
         Instant cutoff = now.minus(orphanRetentionDays, ChronoUnit.DAYS);
         int totalProcessed = 0;
+        int pageNumber = 0;
 
         while (true) {
-            Page<StoredFile> page = storedFileRepository.findOrphanFiles(cutoff, PageRequest.of(0, BATCH_SIZE));
+            Page<StoredFile> page = storedFileRepository.findOrphanFiles(cutoff, PageRequest.of(pageNumber, BATCH_SIZE));
             if (page.isEmpty()) {
                 break;
             }
 
             List<StoredFile> batch = page.getContent();
             List<String> keysToDelete = new ArrayList<>();
+            boolean hasMore = (page.getNumberOfElements() == BATCH_SIZE);
 
             try {
                 int batchProcessed = transactionTemplate.execute(status -> {
@@ -78,10 +80,10 @@ public class OrphanFileCleanupJob {
                 totalProcessed += batchProcessed;
             } catch (Exception e) {
                 log.error("Error processing batch of orphan files: {}", e.getMessage());
-                break;
+                pageNumber++;
             }
 
-            if (page.getNumberOfElements() < BATCH_SIZE) {
+            if (!hasMore) {
                 break;
             }
         }

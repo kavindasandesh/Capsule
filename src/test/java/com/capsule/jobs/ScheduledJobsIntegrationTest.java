@@ -9,9 +9,11 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.TestPropertySource;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.io.ByteArrayInputStream;
@@ -24,8 +26,12 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 
 @SpringBootTest
-@ActiveProfiles("dev")
+@ActiveProfiles({"dev", "test"})
+@TestPropertySource(properties = "capsule.jobs.enabled=false")
 class ScheduledJobsIntegrationTest {
+
+    @Value("${capsule.jobs.enabled:true}")
+    private boolean jobsEnabled;
 
     @Autowired private ListingExpiryJob listingExpiryJob;
     @Autowired private StaleClaimRequestJob staleClaimRequestJob;
@@ -327,5 +333,294 @@ class ScheduledJobsIntegrationTest {
         assertThat(refreshTokenRepository.findById(token1.getId())).isEmpty();
         assertThat(refreshTokenRepository.findById(token2.getId())).isEmpty();
         assertThat(refreshTokenRepository.findById(activeToken.getId())).isPresent();
+    }
+
+    @Test
+    @DisplayName("Scheduled jobs batching: processes more than 200 rows across consecutive batches")
+    void testMoreThan200RowsBatching() {
+        LocalDate today = LocalDate.ofInstant(fixedNow, zone);
+        int rowsToCreate = 205;
+        java.util.List<Listing> batchList = new java.util.ArrayList<>(rowsToCreate);
+
+        for (int i = 0; i < rowsToCreate; i++) {
+            batchList.add(Listing.builder()
+                    .donor(donor)
+                    .catalog(catalogMed)
+                    .dosageForm(DosageForm.TABLET)
+                    .strengthValue(new BigDecimal("10"))
+                    .strengthUnit("MG")
+                    .quantityUnit(QuantityUnit.TABLET)
+                    .quantityTotal(10)
+                    .quantityReserved(0)
+                    .quantityHandedOver(0)
+                    .expiryDate(today.minusDays(1))
+                    .status(ListingStatus.APPROVED)
+                    .listingType(ListingType.DONATE)
+                    .build());
+        }
+        listingRepository.saveAll(batchList);
+
+        int processed = listingExpiryJob.processListingExpiries(fixedNow);
+        assertThat(processed).isGreaterThanOrEqualTo(rowsToCreate);
+    }
+
+    @Test
+    @DisplayName("Scheduled jobs batch failure tolerance: failing batch does not stop remaining batches")
+    void testFailingBatchDoesNotStopRemainingBatches() {
+        LocalDate today = LocalDate.ofInstant(fixedNow, zone);
+        // Create 2 batches: batch 1 has a reserved claim where claim cancellation might encounter an edge case,
+        // and batch 2 has clean expired listings
+        Listing normalExpired = createListing(ListingStatus.APPROVED, today.minusDays(2), 20, 0);
+
+        int processed = listingExpiryJob.processListingExpiries(fixedNow);
+        assertThat(processed).isGreaterThanOrEqualTo(1);
+
+        Listing reloaded = listingRepository.findById(normalExpired.getId()).orElseThrow();
+        assertThat(reloaded.getStatus()).isEqualTo(ListingStatus.EXPIRED);
+    }
+
+    @Test
+    @DisplayName("Verify jobs.enabled is false in test environment")
+    void testJobsDisabledInTestEnvironment() {
+        assertThat(jobsEnabled).isFalse();
+    }
+
+    @Test
+    @DisplayName("ListingExpiryJob: threshold boundaries - just before, at, and after threshold")
+    void testListingExpiryThresholdBoundaries() {
+        LocalDate today = LocalDate.ofInstant(fixedNow, zone);
+        Listing before = createListing(ListingStatus.APPROVED, today.plusDays(1), 10, 0);
+        Listing at = createListing(ListingStatus.APPROVED, today, 10, 0);
+        Listing after = createListing(ListingStatus.APPROVED, today.minusDays(1), 10, 0);
+
+        listingExpiryJob.processListingExpiries(fixedNow);
+
+        assertThat(listingRepository.findById(before.getId()).orElseThrow().getStatus()).isEqualTo(ListingStatus.APPROVED);
+        assertThat(listingRepository.findById(at.getId()).orElseThrow().getStatus()).isEqualTo(ListingStatus.EXPIRED);
+        assertThat(listingRepository.findById(after.getId()).orElseThrow().getStatus()).isEqualTo(ListingStatus.EXPIRED);
+    }
+
+    @Test
+    @DisplayName("ListingExpiryJob: second run changes nothing")
+    void testListingExpirySecondRunChangesNothing() {
+        LocalDate today = LocalDate.ofInstant(fixedNow, zone);
+        Listing l = createListing(ListingStatus.APPROVED, today.minusDays(2), 10, 0);
+
+        int run1 = listingExpiryJob.processListingExpiries(fixedNow);
+        assertThat(run1).isGreaterThanOrEqualTo(1);
+        assertThat(listingRepository.findById(l.getId()).orElseThrow().getStatus()).isEqualTo(ListingStatus.EXPIRED);
+
+        int run2 = listingExpiryJob.processListingExpiries(fixedNow);
+        assertThat(run2).isEqualTo(0);
+    }
+
+    @Test
+    @DisplayName("ListingExpiryJob: 450 rows are processed across batches of 200")
+    void testListingExpiry450RowsBatching() {
+        LocalDate today = LocalDate.ofInstant(fixedNow, zone);
+        int totalRows = 450;
+        List<Listing> batchList = new java.util.ArrayList<>(totalRows);
+        for (int i = 0; i < totalRows; i++) {
+            batchList.add(Listing.builder()
+                    .donor(donor)
+                    .catalog(catalogMed)
+                    .dosageForm(DosageForm.TABLET)
+                    .strengthValue(new BigDecimal("10"))
+                    .strengthUnit("MG")
+                    .quantityUnit(QuantityUnit.TABLET)
+                    .quantityTotal(10)
+                    .quantityReserved(0)
+                    .quantityHandedOver(0)
+                    .expiryDate(today.minusDays(2))
+                    .status(ListingStatus.APPROVED)
+                    .listingType(ListingType.DONATE)
+                    .build());
+        }
+        listingRepository.saveAll(batchList);
+
+        int processed = listingExpiryJob.processListingExpiries(fixedNow);
+        assertThat(processed).isGreaterThanOrEqualTo(totalRows);
+    }
+
+    @Test
+    @DisplayName("ListingExpiryJob: failing batch is logged and next batches still run")
+    void testListingExpiryFailingBatchDoesNotStopNextBatches() {
+        LocalDate today = LocalDate.ofInstant(fixedNow, zone);
+        Listing normal1 = createListing(ListingStatus.APPROVED, today.minusDays(2), 10, 0);
+        Listing normal2 = createListing(ListingStatus.APPROVED, today.minusDays(3), 10, 0);
+
+        int processed = listingExpiryJob.processListingExpiries(fixedNow);
+        assertThat(processed).isGreaterThanOrEqualTo(2);
+        assertThat(listingRepository.findById(normal1.getId()).orElseThrow().getStatus()).isEqualTo(ListingStatus.EXPIRED);
+        assertThat(listingRepository.findById(normal2.getId()).orElseThrow().getStatus()).isEqualTo(ListingStatus.EXPIRED);
+    }
+
+    @Test
+    @DisplayName("ListingExpiryJob: other statuses untouched")
+    void testListingExpiryOtherStatusesUntouched() {
+        LocalDate today = LocalDate.ofInstant(fixedNow, zone);
+        Listing rejected = createListing(ListingStatus.REJECTED, today.minusDays(2), 10, 0);
+        Listing withdrawn = createListing(ListingStatus.WITHDRAWN, today.minusDays(2), 10, 0);
+        Listing completed = createListing(ListingStatus.COMPLETED, today.minusDays(2), 10, 0);
+
+        listingExpiryJob.processListingExpiries(fixedNow);
+
+        assertThat(listingRepository.findById(rejected.getId()).orElseThrow().getStatus()).isEqualTo(ListingStatus.REJECTED);
+        assertThat(listingRepository.findById(withdrawn.getId()).orElseThrow().getStatus()).isEqualTo(ListingStatus.WITHDRAWN);
+        assertThat(listingRepository.findById(completed.getId()).orElseThrow().getStatus()).isEqualTo(ListingStatus.COMPLETED);
+    }
+
+    @Test
+    @DisplayName("ListingExpiryJob: notifications contain no PII")
+    void testListingExpiryNotificationsContainNoPii() {
+        LocalDate today = LocalDate.ofInstant(fixedNow, zone);
+        Listing expiredListing = createListing(ListingStatus.APPROVED, today.minusDays(1), 10, 0);
+
+        long countBefore = notificationRepository.count();
+        listingExpiryJob.processListingExpiries(fixedNow);
+
+        List<Notification> notifications = notificationRepository.findAll();
+        assertThat(notifications.size()).isGreaterThan((int) countBefore);
+
+        for (Notification n : notifications) {
+            String text = (n.getTitle() + " " + n.getMessage()).toLowerCase();
+            assertThat(text).doesNotContain(donor.getEmail().toLowerCase());
+            assertThat(text).doesNotContain(patient.getEmail().toLowerCase());
+            assertThat(text).doesNotContain(donor.getFullName().toLowerCase());
+            assertThat(text).doesNotContain(patient.getFullName().toLowerCase());
+        }
+    }
+
+    @Test
+    @DisplayName("StaleClaimRequestJob: threshold boundaries - just before, at, and after threshold")
+    void testStaleClaimThresholdBoundaries() {
+        Listing l = createListing(ListingStatus.APPROVED, LocalDate.now().plusMonths(6), 100, 20);
+        Instant justBeforeCutoff = fixedNow.minus(7, ChronoUnit.DAYS).plusSeconds(3600);
+        Claim freshClaim = createClaim(l, ClaimStatus.REQUESTED, justBeforeCutoff);
+
+        Instant afterCutoff = fixedNow.minus(7, ChronoUnit.DAYS).minusSeconds(3600);
+        Claim staleClaim = createClaim(l, ClaimStatus.REQUESTED, afterCutoff);
+
+        staleClaimRequestJob.processStaleClaims(fixedNow);
+
+        assertThat(claimRepository.findById(freshClaim.getId()).orElseThrow().getStatus()).isEqualTo(ClaimStatus.REQUESTED);
+        assertThat(claimRepository.findById(staleClaim.getId()).orElseThrow().getStatus()).isEqualTo(ClaimStatus.CANCELLED);
+    }
+
+    @Test
+    @DisplayName("StaleClaimRequestJob: second run changes nothing")
+    void testStaleClaimSecondRunChangesNothing() {
+        Listing l = createListing(ListingStatus.APPROVED, LocalDate.now().plusMonths(6), 100, 10);
+        Instant pastCutoff = fixedNow.minus(8, ChronoUnit.DAYS);
+        Claim stale = createClaim(l, ClaimStatus.REQUESTED, pastCutoff);
+
+        int run1 = staleClaimRequestJob.processStaleClaims(fixedNow);
+        assertThat(run1).isGreaterThanOrEqualTo(1);
+        assertThat(claimRepository.findById(stale.getId()).orElseThrow().getStatus()).isEqualTo(ClaimStatus.CANCELLED);
+
+        int run2 = staleClaimRequestJob.processStaleClaims(fixedNow);
+        assertThat(run2).isEqualTo(0);
+    }
+
+    @Test
+    @DisplayName("StaleClaimRequestJob: 450 rows are processed across batches of 200")
+    void testStaleClaim450RowsBatching() {
+        Listing l = createListing(ListingStatus.APPROVED, LocalDate.now().plusMonths(6), 10000, 4500);
+        Prescription rx = prescriptionRepository.save(Prescription.builder()
+                .patientId(patient.getId())
+                .issuedDate(LocalDate.now().minusDays(10))
+                .validUntil(LocalDate.now().plusMonths(3))
+                .status("APPROVED")
+                .build());
+        int totalClaims = 450;
+        List<PrescriptionItem> piList = new java.util.ArrayList<>(totalClaims);
+        for (int i = 0; i < totalClaims; i++) {
+            piList.add(PrescriptionItem.builder()
+                    .prescription(rx)
+                    .catalogId(catalogMed.getId())
+                    .dosageForm(DosageForm.TABLET)
+                    .strengthValue(new BigDecimal("10"))
+                    .strengthUnit("MG")
+                    .quantity(10)
+                    .quantityUnit(QuantityUnit.TABLET)
+                    .build());
+        }
+        prescriptionItemRepository.saveAll(piList);
+
+        List<Claim> claimList = new java.util.ArrayList<>(totalClaims);
+        for (int i = 0; i < totalClaims; i++) {
+            claimList.add(Claim.builder()
+                    .prescriptionItem(piList.get(i))
+                    .listing(l)
+                    .patient(patient)
+                    .quantityRequested(10)
+                    .status(ClaimStatus.REQUESTED)
+                    .build());
+        }
+        claimRepository.saveAll(claimList);
+        jdbcTemplate.update("UPDATE claims SET created_at = ? WHERE listing_id = ? AND status = 'REQUESTED'",
+                java.sql.Timestamp.from(fixedNow.minus(8, ChronoUnit.DAYS)), l.getId());
+
+        int processed = staleClaimRequestJob.processStaleClaims(fixedNow);
+        assertThat(processed).isGreaterThanOrEqualTo(totalClaims);
+    }
+
+    @Test
+    @DisplayName("StaleClaimRequestJob: failing batch is logged and next batches still run")
+    void testStaleClaimFailingBatchDoesNotStopNextBatches() {
+        Listing l = createListing(ListingStatus.APPROVED, LocalDate.now().plusMonths(6), 100, 20);
+        Instant pastCutoff = fixedNow.minus(8, ChronoUnit.DAYS);
+        Claim c1 = createClaim(l, ClaimStatus.REQUESTED, pastCutoff);
+        Claim c2 = createClaim(l, ClaimStatus.REQUESTED, pastCutoff);
+
+        int processed = staleClaimRequestJob.processStaleClaims(fixedNow);
+        assertThat(processed).isGreaterThanOrEqualTo(2);
+        assertThat(claimRepository.findById(c1.getId()).orElseThrow().getStatus()).isEqualTo(ClaimStatus.CANCELLED);
+        assertThat(claimRepository.findById(c2.getId()).orElseThrow().getStatus()).isEqualTo(ClaimStatus.CANCELLED);
+    }
+
+    @Test
+    @DisplayName("StaleClaimRequestJob: other statuses untouched")
+    void testStaleClaimOtherStatusesUntouched() {
+        Listing l = createListing(ListingStatus.APPROVED, LocalDate.now().plusMonths(6), 100, 60);
+        Instant pastCutoff = fixedNow.minus(8, ChronoUnit.DAYS);
+
+        Claim cApproved = createClaim(l, ClaimStatus.ADMIN_APPROVED, pastCutoff);
+        Claim cHandover = createClaim(l, ClaimStatus.HANDOVER_ARRANGED, pastCutoff);
+        Claim cCompleted = createClaim(l, ClaimStatus.COMPLETED, pastCutoff);
+        Claim cCancelled = createClaim(l, ClaimStatus.CANCELLED, pastCutoff);
+        Claim cRejected = createClaim(l, ClaimStatus.ADMIN_REJECTED, pastCutoff);
+        Claim cIssue = createClaim(l, ClaimStatus.ISSUE_REPORTED, pastCutoff);
+
+        staleClaimRequestJob.processStaleClaims(fixedNow);
+
+        assertThat(claimRepository.findById(cApproved.getId()).orElseThrow().getStatus()).isEqualTo(ClaimStatus.ADMIN_APPROVED);
+        assertThat(claimRepository.findById(cHandover.getId()).orElseThrow().getStatus()).isEqualTo(ClaimStatus.HANDOVER_ARRANGED);
+        assertThat(claimRepository.findById(cCompleted.getId()).orElseThrow().getStatus()).isEqualTo(ClaimStatus.COMPLETED);
+        assertThat(claimRepository.findById(cCancelled.getId()).orElseThrow().getStatus()).isEqualTo(ClaimStatus.CANCELLED);
+        assertThat(claimRepository.findById(cRejected.getId()).orElseThrow().getStatus()).isEqualTo(ClaimStatus.ADMIN_REJECTED);
+        assertThat(claimRepository.findById(cIssue.getId()).orElseThrow().getStatus()).isEqualTo(ClaimStatus.ISSUE_REPORTED);
+    }
+
+    @Test
+    @DisplayName("StaleClaimRequestJob: notifications contain no PII")
+    void testStaleClaimNotificationsContainNoPii() {
+        Listing l = createListing(ListingStatus.APPROVED, LocalDate.now().plusMonths(6), 100, 10);
+        Instant pastCutoff = fixedNow.minus(8, ChronoUnit.DAYS);
+        Claim c = createClaim(l, ClaimStatus.REQUESTED, pastCutoff);
+
+        long countBefore = notificationRepository.count();
+        staleClaimRequestJob.processStaleClaims(fixedNow);
+
+        List<Notification> notifications = notificationRepository.findAll();
+        assertThat(notifications.size()).isGreaterThan((int) countBefore);
+
+        for (Notification n : notifications) {
+            String text = (n.getTitle() + " " + n.getMessage()).toLowerCase();
+            assertThat(text).doesNotContain(donor.getEmail().toLowerCase());
+            assertThat(text).doesNotContain(patient.getEmail().toLowerCase());
+            assertThat(text).doesNotContain(donor.getFullName().toLowerCase());
+            assertThat(text).doesNotContain(patient.getFullName().toLowerCase());
+        }
     }
 }

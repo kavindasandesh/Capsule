@@ -45,15 +45,17 @@ public class RefreshTokenCleanupJob {
     public int processExpiredRefreshTokens(Instant now) {
         Instant cutoff = now.minus(retentionDays, ChronoUnit.DAYS);
         int totalProcessed = 0;
+        int pageNumber = 0;
 
         while (true) {
-            Page<RefreshToken> page = refreshTokenRepository.findExpiredTokens(cutoff, PageRequest.of(0, BATCH_SIZE));
+            Page<RefreshToken> page = refreshTokenRepository.findExpiredTokens(cutoff, PageRequest.of(pageNumber, BATCH_SIZE));
             if (page.isEmpty()) {
                 break;
             }
 
             List<RefreshToken> batch = page.getContent();
             List<UUID> ids = batch.stream().map(RefreshToken::getId).toList();
+            boolean hasMore = (page.getNumberOfElements() == BATCH_SIZE);
 
             try {
                 int batchProcessed = transactionTemplate.execute(status -> {
@@ -63,10 +65,10 @@ public class RefreshTokenCleanupJob {
                 totalProcessed += batchProcessed;
             } catch (Exception e) {
                 log.error("Error processing batch of expired refresh tokens: {}", e.getMessage());
-                break;
+                pageNumber++;
             }
 
-            if (page.getNumberOfElements() < BATCH_SIZE) {
+            if (!hasMore) {
                 break;
             }
         }

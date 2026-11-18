@@ -3,6 +3,8 @@ package com.capsule.service;
 import com.capsule.domain.*;
 import com.capsule.dto.FileUploadResponse;
 import com.capsule.exception.BadRequestException;
+import com.capsule.exception.PayloadTooLargeException;
+import com.capsule.exception.RateLimitExceededException;
 import com.capsule.exception.ResourceNotFoundException;
 import com.capsule.repository.DoctorConfirmationRepository;
 import com.capsule.repository.PrescriptionFileRepository;
@@ -41,6 +43,12 @@ public class FileService {
     @Value("${capsule.storage.max-file-size-bytes:10485760}")
     private long maxFileSizeBytes;
 
+    @Value("${capsule.storage.max-uploads-per-hour:30}")
+    private int maxUploadsPerHour;
+
+    @Value("${capsule.storage.user-quota-mb:100}")
+    private long userQuotaMb;
+
     private final StoredFileRepository storedFileRepository;
     private final FileStorageService fileStorageService;
     private final AuditService auditService;
@@ -50,6 +58,7 @@ public class FileService {
     @Transactional
     public FileUploadResponse upload(MultipartFile file, FilePurpose purpose, User uploader) {
         validatePurposeForRole(purpose, uploader);
+        validateUploadLimits(uploader.getId(), file.getSize());
         validateFileSize(file);
         String detectedContentType = validateMagicBytes(file);
         String safeOriginalName = sanitizeFilename(file.getOriginalFilename());
@@ -161,6 +170,20 @@ public class FileService {
         };
         if (!allowed) {
             throw new BadRequestException("Purpose " + purpose + " is not allowed for role " + user.getRole());
+        }
+    }
+
+    private void validateUploadLimits(UUID ownerId, long incomingFileSize) {
+        java.time.Instant oneHourAgo = java.time.Instant.now().minus(1, java.time.temporal.ChronoUnit.HOURS);
+        long uploadsInLastHour = storedFileRepository.countByOwnerIdAndCreatedAtGreaterThanEqual(ownerId, oneHourAgo);
+        if (uploadsInLastHour >= maxUploadsPerHour) {
+            throw new RateLimitExceededException("Upload hourly limit of " + maxUploadsPerHour + " files exceeded");
+        }
+
+        long currentUsageBytes = storedFileRepository.sumSizeBytesByOwnerId(ownerId);
+        long quotaBytes = userQuotaMb * 1024L * 1024L;
+        if (currentUsageBytes + incomingFileSize > quotaBytes) {
+            throw new PayloadTooLargeException("User storage quota of " + userQuotaMb + " MB exceeded");
         }
     }
 

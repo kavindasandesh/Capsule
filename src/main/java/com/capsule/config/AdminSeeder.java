@@ -45,9 +45,9 @@ public class AdminSeeder implements ApplicationRunner {
                     .build();
 
             userRepository.save(admin);
-            log.info("System Administrator account seeded successfully for email: {}", normalizedEmail);
+            log.info("System Administrator account seeded successfully");
         } else {
-            log.debug("System Administrator account already exists for email: {}", normalizedEmail);
+            log.debug("System Administrator account already exists");
         }
     }
 }

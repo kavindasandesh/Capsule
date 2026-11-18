@@ -32,6 +32,7 @@ public class ReportIssueRequest {
         return getReason();
     }
 
+    @com.fasterxml.jackson.annotation.JsonIgnore
     @AssertTrue(message = "Reason cannot be blank")
     public boolean isValid() {
         return getReason() != null && !getReason().isBlank();

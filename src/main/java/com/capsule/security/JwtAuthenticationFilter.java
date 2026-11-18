@@ -58,7 +58,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                         authToken.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
                         SecurityContextHolder.getContext().setAuthentication(authToken);
                     } else {
-                        log.warn("Blocked user {} attempted API access with valid token", user.getEmail());
+                        log.warn("Blocked user ID {} attempted API access with valid token", user.getId());
                     }
                 }
             } catch (Exception e) {
