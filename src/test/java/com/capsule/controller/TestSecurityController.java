@@ -41,4 +41,9 @@ public class TestSecurityController {
     public ResponseEntity<Map<String, String>> approvedOnly() {
         return ResponseEntity.ok(Map.of("access", "granted", "status", "APPROVED"));
     }
+
+    @GetMapping("/forced-error")
+    public ResponseEntity<Void> forcedError() {
+        throw new RuntimeException("Sensitive internal database failure at com.secret.DatabaseCluster: line 42");
+    }
 }

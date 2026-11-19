@@ -1,5 +1,7 @@
 package com.capsule.security;
 
+import com.github.benmanes.caffeine.cache.Cache;
+import com.github.benmanes.caffeine.cache.Caffeine;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.Getter;
 import lombok.Setter;
@@ -7,12 +9,12 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
-import java.util.concurrent.ConcurrentHashMap;
+import java.time.Duration;
 import java.util.concurrent.ConcurrentLinkedQueue;
 
 /**
- * Thread-safe in-memory rate limiter using sliding-window logs.
- * Note: Single instance in-memory rate limiting.
+ * Thread-safe in-memory rate limiter using sliding-window logs backed by a bounded,
+ * expiring Caffeine cache to prevent memory exhaustion under high unique-key cardinality.
  */
 @Slf4j
 @Service
@@ -38,7 +40,20 @@ public class RateLimiterService {
     @Value("${capsule.security.trust-proxy:false}")
     private boolean trustProxy;
 
-    private final ConcurrentHashMap<String, ConcurrentLinkedQueue<Long>> requestLogs = new ConcurrentHashMap<>();
+    public static final long DEFAULT_MAX_CACHE_SIZE = 10_000L;
+
+    private final Cache<String, ConcurrentLinkedQueue<Long>> requestLogs;
+
+    public RateLimiterService() {
+        this(DEFAULT_MAX_CACHE_SIZE);
+    }
+
+    public RateLimiterService(long maxCacheSize) {
+        this.requestLogs = Caffeine.newBuilder()
+                .maximumSize(maxCacheSize)
+                .expireAfterAccess(Duration.ofMinutes(15))
+                .build();
+    }
 
     public record RateLimitResult(boolean allowed, long retryAfterSeconds) {}
 
@@ -50,7 +65,7 @@ public class RateLimiterService {
         long windowMillis = windowSeconds * 1000L;
         long windowStart = now - windowMillis;
 
-        ConcurrentLinkedQueue<Long> queue = requestLogs.computeIfAbsent(key, k -> new ConcurrentLinkedQueue<>());
+        ConcurrentLinkedQueue<Long> queue = requestLogs.get(key, k -> new ConcurrentLinkedQueue<>());
         synchronized (queue) {
             while (!queue.isEmpty() && queue.peek() <= windowStart) {
                 queue.poll();
@@ -71,7 +86,11 @@ public class RateLimiterService {
     }
 
     public RateLimitResult checkEmailLimit(String email, String endpoint) {
-        String key = "email:" + endpoint + ":" + email.trim().toLowerCase();
+        if (email == null) {
+            return new RateLimitResult(true, 0);
+        }
+        String normalizedEmail = email.trim().toLowerCase();
+        String key = "email:" + endpoint + ":" + normalizedEmail;
         return tryAcquire(key, emailMaxRequests, emailWindowSeconds);
     }
 
@@ -85,7 +104,12 @@ public class RateLimiterService {
         return request.getRemoteAddr();
     }
 
+    public long getCacheSize() {
+        requestLogs.cleanUp();
+        return requestLogs.estimatedSize();
+    }
+
     public void reset() {
-        requestLogs.clear();
+        requestLogs.invalidateAll();
     }
 }

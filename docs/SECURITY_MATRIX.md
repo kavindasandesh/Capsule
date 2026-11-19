@@ -91,6 +91,7 @@ This document is automatically verified by `AuthorizationSweepIntegrationTest` a
 | `GET` | `/api/v1/test-security/approved-test` | `@userSecurity.isApproved(principal.id)` | `TestSecurityController.approvedOnly` |
 | `GET` | `/api/v1/test-security/doctor-test` | `hasRole('DOCTOR')` | `TestSecurityController.doctorOnly` |
 | `GET` | `/api/v1/test-security/donor-test` | `hasRole('DONOR')` | `TestSecurityController.donorOnly` |
+| `GET` | `/api/v1/test-security/forced-error` | `isAuthenticated()` | `TestSecurityController.forcedError` |
 | `GET` | `/api/v1/test-security/patient-test` | `hasRole('PATIENT')` | `TestSecurityController.patientOnly` |
 | `GET` | `/api/v1/users/me` | `isAuthenticated()` | `UserController.getCurrentUser` |
 | `PUT` | `/api/v1/users/me/profile` | `isAuthenticated()` | `UserController.updateProfile` |

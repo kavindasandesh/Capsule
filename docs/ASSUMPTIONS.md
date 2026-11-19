@@ -221,5 +221,31 @@ This file records every assumption made during implementation. Review and update
 71. **Explicit Public Allowlist and Strict Zero-Trust Authorization**:
     Only explicitly listed endpoints are accessible unauthenticated: `/api/v1/auth/register`, `/api/v1/auth/login`, `/api/v1/auth/refresh`, `/api/v1/auth/logout`, `/actuator/health`, and Swagger/OpenAPI docs in dev profiles. All other endpoints strictly require a valid JWT Bearer token and reject unauthenticated requests with HTTP 401 Unauthorized. Handler mapping sweeps automatically assert that any new unclassified endpoint fails the authorization test suite.
 
+---
+
+## Client Notes (For Flutter Mobile Team)
+
+72. **Strict Request Body Validation & Mass Assignment Protection**:
+    - The backend enforces strict deserialization (`fail-on-unknown-properties: true`).
+    - Sending any unrecognized, misspelled, or obsolete JSON field in request bodies will immediately result in **HTTP 400 Bad Request** (`Unrecognized field "..."`).
+    - Do not pass metadata or server-generated fields (such as `id`, `createdAt`, `updatedAt`, `status`, `role`, `isBlocked`, `verificationStatus`, etc.) back in update or creation payloads. Only send the exact fields specified in request schemas.
+
+73. **Rate Limiting & Throttling (HTTP 429 Too Many Requests)**:
+    - Authentication routes (`/api/v1/auth/login`, `/api/v1/auth/register`, `/api/v1/auth/refresh`) are rate limited per IP and per account (email).
+    - When throttled, the server returns **HTTP 429 Too Many Requests** accompanied by a standard **`Retry-After: <seconds>`** response header.
+    - The client application must inspect the `Retry-After` header and wait for the specified number of seconds before allowing the user to retry, presenting a clear cooldown countdown in the UI.
+
+74. **Explicit Public Allowlist (Unauthenticated Endpoints)**:
+    - Only the following endpoints are accessible without a Bearer token:
+      - `POST /api/v1/auth/register` (User registration)
+      - `POST /api/v1/auth/login` (User login / access token generation)
+      - `POST /api/v1/auth/refresh` (Refresh access token via refresh token)
+      - `POST /api/v1/auth/logout` (Revoke refresh token)
+      - `GET /api/v1/health` (Application health check)
+      - `/actuator/health` (Infrastructure health probe)
+      - `/swagger-ui/**`, `/v3/api-docs/**` (API documentation — only available in `dev` profile; disabled/404 in `prod`)
+    - **All other endpoints** strictly require an `Authorization: Bearer <token>` header; missing or invalid tokens return **HTTP 401 Unauthorized**.
+
+
 
 

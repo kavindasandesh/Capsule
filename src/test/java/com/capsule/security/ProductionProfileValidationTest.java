@@ -3,7 +3,6 @@ package com.capsule.security;
 import com.capsule.config.ProductionProfileValidator;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-import org.springframework.boot.test.context.FilteredClassLoader;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.mock.env.MockEnvironment;
 
@@ -17,6 +16,9 @@ class ProductionProfileValidationTest {
     private final String validSecret = "a-very-long-unique-production-secret-key-32-chars!!";
     private final String validKey = Base64.getEncoder().encodeToString(new byte[32]);
     private final String validCors = "https://app.capsule.lk,https://admin.capsule.lk";
+
+    private final ApplicationContextRunner contextRunner = new ApplicationContextRunner()
+            .withUserConfiguration(ProductionProfileValidator.class);
 
     @Test
     @DisplayName("Prod validator rejects startup when JWT secret is less than 32 bytes or default/example")
@@ -115,6 +117,149 @@ class ProductionProfileValidationTest {
 
         // Does not throw
         v.validateProductionConfiguration();
+    }
+
+    @Test
+    @DisplayName("ApplicationContextRunner: context fails to start when JWT secret is less than 32 bytes")
+    void shouldFailStartupForShortJwtSecret() {
+        contextRunner
+                .withPropertyValues(
+                        "spring.profiles.active=prod",
+                        "capsule.security.jwt.secret=too-short",
+                        "capsule.security.file-encryption-key=" + validKey,
+                        "capsule.cors.allowed-origins=" + validCors
+                )
+                .run(context -> {
+                    assertThat(context).hasFailed();
+                    assertThat(context.getStartupFailure())
+                            .isInstanceOf(IllegalStateException.class)
+                            .hasMessageContaining("Production startup failed: JWT secret must be at least 32 bytes long in production.");
+                });
+    }
+
+    @Test
+    @DisplayName("ApplicationContextRunner: context fails to start when JWT secret is default/example secret")
+    void shouldFailStartupForExampleJwtSecret() {
+        contextRunner
+                .withPropertyValues(
+                        "spring.profiles.active=prod",
+                        "capsule.security.jwt.secret=capsule-super-secure-jwt-secret-key-32-bytes-long-min!",
+                        "capsule.security.file-encryption-key=" + validKey,
+                        "capsule.cors.allowed-origins=" + validCors
+                )
+                .run(context -> {
+                    assertThat(context).hasFailed();
+                    assertThat(context.getStartupFailure())
+                            .isInstanceOf(IllegalStateException.class)
+                            .hasMessageContaining("Prohibited default/example JWT secret");
+                });
+    }
+
+    @Test
+    @DisplayName("ApplicationContextRunner: context fails to start when file encryption key is missing")
+    void shouldFailStartupForMissingFileEncryptionKey() {
+        contextRunner
+                .withPropertyValues(
+                        "spring.profiles.active=prod",
+                        "capsule.security.jwt.secret=" + validSecret,
+                        "capsule.security.file-encryption-key=",
+                        "capsule.cors.allowed-origins=" + validCors
+                )
+                .run(context -> {
+                    assertThat(context).hasFailed();
+                    assertThat(context.getStartupFailure())
+                            .isInstanceOf(IllegalStateException.class)
+                            .hasMessageContaining("File encryption key is missing");
+                });
+    }
+
+    @Test
+    @DisplayName("ApplicationContextRunner: context fails to start when file encryption key is invalid Base64")
+    void shouldFailStartupForInvalidBase64FileEncryptionKey() {
+        contextRunner
+                .withPropertyValues(
+                        "spring.profiles.active=prod",
+                        "capsule.security.jwt.secret=" + validSecret,
+                        "capsule.security.file-encryption-key=not-valid-base64!!!",
+                        "capsule.cors.allowed-origins=" + validCors
+                )
+                .run(context -> {
+                    assertThat(context).hasFailed();
+                    assertThat(context.getStartupFailure())
+                            .isInstanceOf(IllegalStateException.class)
+                            .hasMessageContaining("Production startup failed: File encryption key must be valid Base64.");
+                });
+    }
+
+    @Test
+    @DisplayName("ApplicationContextRunner: context fails to start when file encryption key has invalid length")
+    void shouldFailStartupForInvalidLengthFileEncryptionKey() {
+        String invalidLengthKey = Base64.getEncoder().encodeToString(new byte[10]);
+        contextRunner
+                .withPropertyValues(
+                        "spring.profiles.active=prod",
+                        "capsule.security.jwt.secret=" + validSecret,
+                        "capsule.security.file-encryption-key=" + invalidLengthKey,
+                        "capsule.cors.allowed-origins=" + validCors
+                )
+                .run(context -> {
+                    assertThat(context).hasFailed();
+                    assertThat(context.getStartupFailure())
+                            .isInstanceOf(IllegalStateException.class)
+                            .hasMessageContaining("Production startup failed: File encryption key must be 128, 192, or 256 bits.");
+                });
+    }
+
+    @Test
+    @DisplayName("ApplicationContextRunner: context fails to start when CORS allowed-origins is empty")
+    void shouldFailStartupForEmptyCors() {
+        contextRunner
+                .withPropertyValues(
+                        "spring.profiles.active=prod",
+                        "capsule.security.jwt.secret=" + validSecret,
+                        "capsule.security.file-encryption-key=" + validKey,
+                        "capsule.cors.allowed-origins="
+                )
+                .run(context -> {
+                    assertThat(context).hasFailed();
+                    assertThat(context.getStartupFailure())
+                            .isInstanceOf(IllegalStateException.class)
+                            .hasMessageContaining("Production startup failed: CORS allowed origins cannot be empty in production.");
+                });
+    }
+
+    @Test
+    @DisplayName("ApplicationContextRunner: context fails to start when CORS allowed-origins contains wildcard '*'")
+    void shouldFailStartupForWildcardCors() {
+        contextRunner
+                .withPropertyValues(
+                        "spring.profiles.active=prod",
+                        "capsule.security.jwt.secret=" + validSecret,
+                        "capsule.security.file-encryption-key=" + validKey,
+                        "capsule.cors.allowed-origins=https://app.capsule.lk, *"
+                )
+                .run(context -> {
+                    assertThat(context).hasFailed();
+                    assertThat(context.getStartupFailure())
+                            .isInstanceOf(IllegalStateException.class)
+                            .hasMessageContaining("Production startup failed: CORS allowed origins cannot contain wildcard '*' in production.");
+                });
+    }
+
+    @Test
+    @DisplayName("ApplicationContextRunner: context starts successfully when all production configurations are valid")
+    void shouldStartSuccessfullyWithValidProdConfig() {
+        contextRunner
+                .withPropertyValues(
+                        "spring.profiles.active=prod",
+                        "capsule.security.jwt.secret=" + validSecret,
+                        "capsule.security.file-encryption-key=" + validKey,
+                        "capsule.cors.allowed-origins=" + validCors
+                )
+                .run(context -> {
+                    assertThat(context).hasNotFailed();
+                    assertThat(context).hasSingleBean(ProductionProfileValidator.class);
+                });
     }
 
     private void setField(Object target, String fieldName, Object value) {

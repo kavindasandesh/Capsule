@@ -174,4 +174,45 @@ class RateLimitingIntegrationTest {
                         .content(payload))
                 .andExpect(status().isTooManyRequests());
     }
+
+    @Test
+    @DisplayName("Case-variant and whitespace-padded emails count toward the same account rate limit key")
+    void shouldCountCaseVariantEmailsAsOneKey() throws Exception {
+        rateLimiterService.setIpMaxRequests(100);
+        rateLimiterService.setEmailMaxRequests(2);
+
+        // Attempt 1: Uppercase
+        mockMvc.perform(post("/api/v1/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"CaseTest@capsule.lk\",\"password\":\"wrong\"}"))
+                .andExpect(status().isUnauthorized());
+
+        // Attempt 2: Lowercase
+        mockMvc.perform(post("/api/v1/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"casetest@capsule.lk\",\"password\":\"wrong\"}"))
+                .andExpect(status().isUnauthorized());
+
+        // Attempt 3: All caps should be rate-limited (429) with Retry-After header
+        mockMvc.perform(post("/api/v1/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"CASETEST@CAPSULE.LK\",\"password\":\"wrong\"}"))
+                .andExpect(status().isTooManyRequests())
+                .andExpect(header().exists("Retry-After"))
+                .andExpect(jsonPath("$.message", containsString("Rate limit exceeded for account")));
+    }
+
+    @Test
+    @DisplayName("Key store remains bounded and does not grow past maximum size under 100,000 distinct email keys")
+    void shouldKeepKeyStoreBoundedUnderHighCardinality() {
+        RateLimiterService boundedLimiter = new RateLimiterService(5_000L);
+        boundedLimiter.setEnabled(true);
+
+        for (int i = 0; i < 100_000; i++) {
+            boundedLimiter.checkEmailLimit("user" + i + "@attack.com", "/api/v1/auth/login");
+        }
+
+        long finalSize = boundedLimiter.getCacheSize();
+        org.assertj.core.api.Assertions.assertThat(finalSize).isLessThanOrEqualTo(5_000L);
+    }
 }

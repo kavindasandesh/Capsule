@@ -130,4 +130,14 @@ class SecurityHeadersAndCorsIntegrationTest {
                         .header(HttpHeaders.ORIGIN, "http://evil-attacker.com"))
                 .andExpect(header().doesNotExist("Access-Control-Allow-Origin"));
     }
+
+    @Test
+    @DisplayName("Swagger UI and OpenAPI docs receive relaxed CSP allowing self scripts and styles in dev")
+    void shouldIncludeRelaxedCspForDocs() throws Exception {
+        mockMvc.perform(get("/v3/api-docs"))
+                .andExpect(header().string("Content-Security-Policy",
+                        containsString("default-src 'self'")))
+                .andExpect(header().string("Content-Security-Policy",
+                        containsString("script-src 'self' 'unsafe-inline'")));
+    }
 }

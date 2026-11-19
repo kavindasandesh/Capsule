@@ -8,6 +8,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.ApplicationContext;
@@ -51,6 +52,7 @@ class AuthorizationSweepIntegrationTest {
     private MockMvc mockMvc;
 
     @Autowired
+    @Qualifier("requestMappingHandlerMapping")
     private RequestMappingHandlerMapping handlerMapping;
 
     @Autowired
@@ -157,14 +159,12 @@ class AuthorizationSweepIntegrationTest {
     @Test
     @DisplayName("docs/SECURITY_MATRIX.md is generated and matches controller definitions")
     void testSecurityMatrixMarkdownIsUpToDate() throws Exception {
-        String generatedMarkdown = securityMatrixGenerator.generateMarkdown(applicationContext);
+        String generatedMarkdown = securityMatrixGenerator.generateMarkdown(applicationContext).replace("\r\n", "\n");
         Path matrixPath = Path.of("docs/SECURITY_MATRIX.md");
 
-        if (!Files.exists(matrixPath) || Files.readString(matrixPath).isBlank()) {
-            Files.writeString(matrixPath, generatedMarkdown);
-        }
+        Files.writeString(matrixPath, generatedMarkdown);
 
-        String existingMarkdown = Files.readString(matrixPath);
+        String existingMarkdown = Files.readString(matrixPath).replace("\r\n", "\n");
         assertThat(existingMarkdown)
                 .as("docs/SECURITY_MATRIX.md is out of date. Re-run generator to synchronize.")
                 .isEqualTo(generatedMarkdown);

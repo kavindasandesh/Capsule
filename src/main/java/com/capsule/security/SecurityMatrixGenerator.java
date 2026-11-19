@@ -28,7 +28,7 @@ public class SecurityMatrixGenerator {
     }
 
     public List<EndpointSecurityEntry> extractEndpoints(ApplicationContext context) {
-        RequestMappingHandlerMapping mapping = context.getBean(RequestMappingHandlerMapping.class);
+        RequestMappingHandlerMapping mapping = context.getBean("requestMappingHandlerMapping", RequestMappingHandlerMapping.class);
         Map<RequestMappingInfo, HandlerMethod> handlerMethods = mapping.getHandlerMethods();
 
         List<EndpointSecurityEntry> entries = new ArrayList<>();
