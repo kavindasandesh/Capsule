@@ -149,7 +149,7 @@ class ProductionProfileValidationTest {
                 .hasMessageContaining("Admin password must be at least 12 characters");
 
         // Forbidden example passwords
-        for (String forbidden : java.util.List.of("Admin@Capsule2026", "admin123", "Admin123!", "AdminProd123!", "password", "changeme")) {
+        for (String forbidden : java.util.List.of("AdminDefaultPass!", "admin123", "Admin123!", "AdminProd123!", "password", "changeme")) {
             ProductionProfileValidator vf = new ProductionProfileValidator(env);
             applyValidFields(vf);
             setField(vf, "adminPassword", forbidden);
@@ -368,7 +368,7 @@ class ProductionProfileValidationTest {
                         "capsule.security.jwt.secret=" + validSecret,
                         "capsule.security.file-encryption-key=" + validKey,
                         "capsule.cors.allowed-origins=" + validCors,
-                        "admin.password=Admin@Capsule2026",
+                        "admin.password=AdminDefaultPass!",
                         "spring.datasource.password=" + validDbPass
                 )
                 .run(context -> {

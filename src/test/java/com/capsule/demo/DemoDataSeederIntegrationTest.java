@@ -34,14 +34,14 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 @SpringBootTest(properties = {
-        "capsule.demo.seed.password=DemoSecretPassword2026!",
+        "capsule.demo.seed.password=TestDemoSeedPass123!",
         "capsule.jobs.enabled=false"
 })
 @ActiveProfiles({"test", "demo"})
 @Testcontainers
 class DemoDataSeederIntegrationTest {
 
-    private static final String DEMO_PASS = "DemoSecretPassword2026!";
+    private static final String DEMO_PASS = "TestDemoSeedPass123!";
 
     @Container
     static PostgreSQLContainer<?> postgres = new PostgreSQLContainer<>("postgres:16-alpine");

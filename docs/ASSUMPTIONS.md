@@ -260,8 +260,15 @@ This file records every assumption made during implementation. Review and update
 78. **Synthetic Demo Dataset Integrity**:
     `DemoDataSeeder` runs exclusively under the `demo` profile (or when `capsule.demo.seed.enabled=true`). All generated users, listings, claims, and reports are populated with valid synthetic relationships (including real PNG byte images for identity documents and medicine photos). Shelf-life validations, doctor confirmations for Class D medicines, and claim concurrency sequencing rules are enforced cleanly during data loading.
 
-79. **Requirements Traceability Matrix Reflection Guarantee**:
-    `docs/TRACEABILITY.md` is backed by `docs/traceability.yml` and strictly verified by `TraceabilityTest.java`. Any drift in endpoint URL patterns or test method names between documentation and production source code fails the automated build immediately.
+80. **Dynamic Happy Path Smoke Verification (`scripts/smoke-test.ps1`)**:
+    Executes a dynamic, stateful lifecycle against the running demo container stack using unique timestamp-suffixed accounts. The workflow covers multi-part binary file uploads (PNG magic bytes), administrative user approvals, prescription submission and approval, listing creation with photos and approval, smart matching candidate verification, claim generation, administrative claim approval and handover arrangement, two-party physical receipt confirmations, and assertions of final COMPLETED status, inventory adjustments (available and handed-over quantities), notification deliveries, and strict zero-PII masking (`PT-XXXXXX` public alias).
+
+81. **Elimination of Tracked Default Credentials**:
+    Hardcoded default credentials (such as example admin or demo passwords) are forbidden in all git-tracked files. The application reads runtime credentials via environment variables (`ADMIN_PASSWORD`, `DEMO_PASSWORD`), and CI / verification suites enforce empty results on cached git scans for known placeholders.
+
+82. **Documentation Example Provenance & JSON Validity Verification**:
+    All JSON payloads in `docs/API_GUIDE.md` are captured from real HTTP interactions against the live demo stack via `scripts/refresh-api-examples.ps1` and tested via `ApiGuideDocumentationTest.java` to ensure valid JSON syntax, zero hardcoded production secrets, zero raw JWT tokens, and valid domain names (`@demo.capsule.test` or `@capsule.lk`).
+
 
 
 

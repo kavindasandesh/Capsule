@@ -85,9 +85,29 @@ class TraceabilityTest {
         // 2. Validate all endpoints and test methods
         List<String> missingEndpoints = new ArrayList<>();
         List<String> missingMethods = new ArrayList<>();
+        List<String> dishonestRequirements = new ArrayList<>();
 
         for (Map<String, Object> req : requirements) {
             String id = (String) req.get("id");
+            String status = (String) req.get("status");
+
+            // Honesty check for IMPLEMENTED status
+            if ("IMPLEMENTED".equalsIgnoreCase(status)) {
+                List<String> testMethods = (List<String>) req.get("testMethods");
+                List<String> endpoints = (List<String>) req.get("endpoints");
+                Object configItem = req.get("configItem");
+
+                boolean hasTestMethod = testMethods != null && !testMethods.isEmpty();
+                boolean hasEndpointOrConfig = (endpoints != null && !endpoints.isEmpty())
+                        || (configItem != null && !configItem.toString().isBlank());
+
+                if (!hasTestMethod) {
+                    dishonestRequirements.add(id + " marked IMPLEMENTED but has no test methods");
+                }
+                if (!hasEndpointOrConfig) {
+                    dishonestRequirements.add(id + " marked IMPLEMENTED but has neither endpoints nor configItem");
+                }
+            }
 
             // Endpoints check
             List<String> endpoints = (List<String>) req.get("endpoints");
@@ -121,6 +141,10 @@ class TraceabilityTest {
                 }
             }
         }
+
+        assertThat(dishonestRequirements)
+                .as("Every IMPLEMENTED requirement must reference at least one test method and one endpoint (or config item)")
+                .isEmpty();
 
         assertThat(missingEndpoints)
                 .as("All referenced endpoints must exist in RequestMappingHandlerMapping")

@@ -2,6 +2,8 @@
 
 This guide serves as the definitive integration reference for frontend engineers building the CAPSULE mobile application in Flutter and administrative dashboards.
 
+> **Provenance of API Examples**: All JSON error and response payloads documented in this guide were captured directly from real HTTP responses against the running CAPSULE demo application stack. Automated test `ApiGuideDocumentationTest` and utility script `scripts/refresh-api-examples.ps1` continuously verify that every JSON block in this document parses as valid JSON and contains zero real secrets, tokens, or untrusted external emails.
+
 ---
 
 ## 1. Base URLs & Environments
@@ -191,7 +193,7 @@ Paginated list endpoints accept standard Spring Data Pageable query parameters:
 Standard paginated response structure:
 ```json
 {
-  "content": [ ... ],
+  "content": [],
   "pageNumber": 0,
   "pageSize": 10,
   "totalElements": 42,

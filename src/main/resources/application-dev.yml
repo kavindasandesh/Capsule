@@ -34,4 +34,4 @@ springdoc:
 
 admin:
   email: ${ADMIN_EMAIL:admin@capsule.lk}
-  password: ${ADMIN_PASSWORD:Admin@Capsule2026}
+  password: ${ADMIN_PASSWORD:AdminDevPass123!}

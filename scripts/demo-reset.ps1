@@ -16,8 +16,8 @@ Write-Host "==========================================" -ForegroundColor Cyan
 
 # 1. Validate DEMO_PASSWORD
 if ([string]::IsNullOrWhiteSpace($DemoPassword)) {
-    $DemoPassword = "DemoSecretPassword2026!"
-    Write-Host "[WARN] DEMO_PASSWORD not set. Defaulting to safe demo password: $DemoPassword" -ForegroundColor Yellow
+    Write-Error "DEMO_PASSWORD environment variable or parameter is required (min 12 characters)."
+    exit 1
 }
 
 if ($DemoPassword.Length -lt 12) {

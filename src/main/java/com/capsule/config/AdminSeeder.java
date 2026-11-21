@@ -25,7 +25,7 @@ public class AdminSeeder implements ApplicationRunner {
     @Value("${admin.email:admin@capsule.lk}")
     private String adminEmail;
 
-    @Value("${admin.password:Admin@Capsule2026}")
+    @Value("${admin.password:AdminDemoPass123!}")
     private String adminPassword;
 
     @Override

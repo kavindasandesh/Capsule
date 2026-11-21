@@ -72,7 +72,7 @@ This document details the deterministic demo dataset packaged with CAPSULE (`--s
 ### Phase 1: Environment Initialization (Minute 0 - 1)
 1. Reset the demo environment using PowerShell:
    ```powershell
-   $env:DEMO_PASSWORD = "DemoSecretPassword2026!"
+   $env:DEMO_PASSWORD = "<your-demo-password-min-12-chars>"
    .\scripts\demo-reset.ps1
    ```
 2. Verify system health at `http://localhost:8080/actuator/health` -> returns `{"status":"UP"}`.
@@ -99,7 +99,7 @@ This document details the deterministic demo dataset packaged with CAPSULE (`--s
 
 ### Phase 3: Administrator Workflow & Oversight (Minute 4 - 7)
 1. **Login as Administrator**:
-   - `POST /api/v1/auth/login` with `{"email":"admin@capsule.lk", "password":"Admin@Capsule2026"}`.
+   - `POST /api/v1/auth/login` with `{"email":"admin@capsule.lk", "password":"$env:ADMIN_PASSWORD"}`.
 2. **Inspect Pending Queues**:
    - `GET /api/v1/admin/verification/users?status=PENDING` -> observe `doctor.pending` and `patient.pending`.
    - `GET /api/v1/admin/claims?status=REQUESTED` -> observe Patient 1's newly submitted claim and existing seeded queue.

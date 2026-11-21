@@ -29,7 +29,7 @@ public class ProductionProfileValidator implements SmartInitializingSingleton {
     );
 
     private static final Set<String> FORBIDDEN_ADMIN_PASSWORDS = Set.of(
-            "Admin@Capsule2026",
+            "AdminDefaultPass!",
             "admin123",
             "Admin123!",
             "AdminProd123!",

@@ -24,7 +24,7 @@ This configuration enables evaluators to connect mobile devices over local Wi-Fi
    ```
 3. Launch the containerized demo environment:
    ```powershell
-   $env:DEMO_PASSWORD = "DemoSecretPassword2026!"
+   $env:DEMO_PASSWORD = "<your-demo-password-min-12-chars>"
    .\scripts\demo-reset.ps1
    ```
 4. Configure the Flutter application on the mobile device to point to `http://192.168.8.105:8080/api/v1`.

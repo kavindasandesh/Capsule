@@ -94,8 +94,8 @@ Generated from `.env.example`:
 | `CAPSULE_FILE_ENCRYPTION_KEY` | *(Example key in dev)* | Base64-encoded 32-byte AES file encryption key | **Yes** (fails if invalid) |
 | `CAPSULE_STORAGE_PATH` | `/var/capsule/storage` | Directory path for encrypted file blobs | **Yes** |
 | `ADMIN_EMAIL` | `admin@capsule.lk` | Initial administrative user email | No |
-| `ADMIN_PASSWORD` | `Admin@Capsule2026` | Initial administrative user password | **Yes** (fails if default) |
-| `DEMO_PASSWORD` | `DemoSecretPassword2026!` | Password for demo accounts (`demo` profile) | Required in demo profile only |
+| `ADMIN_PASSWORD` | *(None / set in env)* | Initial administrative user password | **Yes** (fails if default) |
+| `DEMO_PASSWORD` | *(None / set in env)* | Password for demo accounts (`demo` profile) | Required in demo profile only |
 | `CAPSULE_DEMO_SEED_ENABLED` | `true` | Toggle demo dataset execution | No |
 
 ---

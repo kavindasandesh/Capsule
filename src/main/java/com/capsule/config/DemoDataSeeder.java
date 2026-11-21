@@ -43,7 +43,7 @@ import java.util.List;
 public class DemoDataSeeder implements ApplicationRunner {
 
     private static final Set<String> PLACEHOLDER_PASSWORDS = Set.of(
-            "CHANGE_ME", "changeme", "password", "Admin@Capsule2026", "123456789012"
+            "CHANGE_ME", "changeme", "password", "AdminDefaultPass!", "123456789012"
     );
 
     private final Environment environment;
