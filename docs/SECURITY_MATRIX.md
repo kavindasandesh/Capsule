@@ -87,12 +87,6 @@ This document is automatically verified by `AuthorizationSweepIntegrationTest` a
 | `GET` | `/api/v1/patient/prescriptions/{prescriptionId}/items/{itemId}/matches` | `hasRole('PATIENT')` | `PatientMatchingController.getMatchesForItem` |
 | `POST` | `/api/v1/reports` | `isAuthenticated()` | `UserReportController.createReport` |
 | `GET` | `/api/v1/reports/mine` | `isAuthenticated()` | `UserReportController.getMyReports` |
-| `GET` | `/api/v1/test-security/admin-test` | `hasRole('ADMIN')` | `TestSecurityController.adminOnly` |
-| `GET` | `/api/v1/test-security/approved-test` | `@userSecurity.isApproved(principal.id)` | `TestSecurityController.approvedOnly` |
-| `GET` | `/api/v1/test-security/doctor-test` | `hasRole('DOCTOR')` | `TestSecurityController.doctorOnly` |
-| `GET` | `/api/v1/test-security/donor-test` | `hasRole('DONOR')` | `TestSecurityController.donorOnly` |
-| `GET` | `/api/v1/test-security/forced-error` | `isAuthenticated()` | `TestSecurityController.forcedError` |
-| `GET` | `/api/v1/test-security/patient-test` | `hasRole('PATIENT')` | `TestSecurityController.patientOnly` |
 | `GET` | `/api/v1/users/me` | `isAuthenticated()` | `UserController.getCurrentUser` |
 | `PUT` | `/api/v1/users/me/profile` | `isAuthenticated()` | `UserController.updateProfile` |
 | `POST` | `/api/v1/users/me/resubmit` | `isAuthenticated()` | `UserController.resubmitVerification` |

@@ -38,8 +38,8 @@ public class SecurityMatrixGenerator {
             HandlerMethod handler = entry.getValue();
 
             String className = handler.getBeanType().getName();
-            if (!className.startsWith("com.capsule.controller")) {
-                continue; // ignore basic error controller, swagger controllers, etc.
+            if (!className.startsWith("com.capsule.controller") || className.contains("TestSecurityController")) {
+                continue; // ignore basic error controller, swagger controllers, and test-only controllers
             }
 
             Set<RequestMethod> methods = info.getMethodsCondition().getMethods();

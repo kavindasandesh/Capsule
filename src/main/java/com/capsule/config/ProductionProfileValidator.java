@@ -28,6 +28,22 @@ public class ProductionProfileValidator implements SmartInitializingSingleton {
             "default-secret-change-in-production-now!"
     );
 
+    private static final Set<String> FORBIDDEN_ADMIN_PASSWORDS = Set.of(
+            "Admin@Capsule2026",
+            "admin123",
+            "Admin123!",
+            "AdminProd123!",
+            "password",
+            "changeme"
+    );
+
+    private static final Set<String> FORBIDDEN_DB_PASSWORDS = Set.of(
+            "capsule_pass",
+            "postgres",
+            "password",
+            "root"
+    );
+
     private final Environment environment;
 
     @Value("${capsule.security.jwt.secret:}")
@@ -38,6 +54,15 @@ public class ProductionProfileValidator implements SmartInitializingSingleton {
 
     @Value("${capsule.cors.allowed-origins:}")
     private String corsOrigins;
+
+    @Value("${admin.password:}")
+    private String adminPassword;
+
+    @Value("${spring.datasource.password:}")
+    private String datasourcePassword;
+
+    @Value("${capsule.rate-limit.enabled:true}")
+    private boolean rateLimitEnabled;
 
     @Override
     public void afterSingletonsInstantiated() {
@@ -75,6 +100,27 @@ public class ProductionProfileValidator implements SmartInitializingSingleton {
         }
         if (corsOrigins.contains("*")) {
             throw new IllegalStateException("Production startup failed: CORS allowed origins cannot contain wildcard '*' in production.");
+        }
+
+        // 4. Admin password must be present, at least 12 characters, and not in forbidden example passwords
+        if (adminPassword == null || adminPassword.isBlank()) {
+            throw new IllegalStateException("Production startup failed: Admin password is missing in production.");
+        }
+        if (adminPassword.length() < 12) {
+            throw new IllegalStateException("Production startup failed: Admin password must be at least 12 characters long in production.");
+        }
+        if (FORBIDDEN_ADMIN_PASSWORDS.contains(adminPassword.trim())) {
+            throw new IllegalStateException("Production startup failed: Prohibited default/example admin password detected in production.");
+        }
+
+        // 5. Database password must not be an example value
+        if (datasourcePassword != null && FORBIDDEN_DB_PASSWORDS.contains(datasourcePassword.trim())) {
+            throw new IllegalStateException("Production startup failed: Prohibited default/example database password detected in production.");
+        }
+
+        // 6. Rate limiting must be enabled in production
+        if (!rateLimitEnabled) {
+            throw new IllegalStateException("Production startup failed: Rate limiting must be enabled in production (capsule.rate-limit.enabled cannot be false).");
         }
 
         log.info("Production security configuration validated successfully.");

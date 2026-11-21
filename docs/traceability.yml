@@ -1,0 +1,204 @@
+requirements:
+  - id: FR1
+    name: "User Registration & Multi-Role Identity"
+    status: IMPLEMENTED
+    endpoints:
+      - "POST /api/v1/auth/register"
+      - "POST /api/v1/auth/login"
+    testMethods:
+      - "com.capsule.auth.AuthIntegrationTest#shouldRegisterPatientSuccessfully"
+      - "com.capsule.auth.AuthIntegrationTest#shouldRegisterPharmacyDonorSuccessfully"
+    notes: "Supports PATIENT, DONOR (individual and pharmacy), and DOCTOR with SLMC validation."
+
+  - id: FR2
+    name: "User Verification & Rejection Workflow"
+    status: IMPLEMENTED
+    endpoints:
+      - "GET /api/v1/admin/users"
+      - "POST /api/v1/admin/users/{id}/approve"
+      - "POST /api/v1/admin/users/{id}/reject"
+      - "POST /api/v1/admin/users/{id}/block"
+      - "POST /api/v1/users/me/resubmit"
+    testMethods:
+      - "com.capsule.admin.AdminVerificationIntegrationTest#shouldAllowAdminToApproveUserAndAuditAction"
+      - "com.capsule.admin.AdminVerificationIntegrationTest#shouldAllowAdminToRejectUserWithReasonAndAuditAction"
+      - "com.capsule.admin.AdminVerificationIntegrationTest#shouldAllowAdminToBlockAndUnblockUserAndAuditAction"
+    notes: "Requires NIC document verification; cascade-cancels active claims on block."
+
+  - id: FR3
+    name: "Medicine Catalog Browse & Search"
+    status: IMPLEMENTED
+    endpoints:
+      - "GET /api/v1/catalog"
+      - "GET /api/v1/catalog/{id}"
+      - "POST /api/v1/admin/catalog"
+    testMethods:
+      - "com.capsule.catalog.MedicineCatalogIntegrationTest#shouldSearchAndFilterCatalog"
+      - "com.capsule.catalog.MedicineCatalogIntegrationTest#shouldEnforceAdminRoleAndAuditOnCatalogMutations"
+    notes: "Enforces Class A, B, C, D classification and allowed dosage forms."
+
+  - id: FR4
+    name: "Prescription Upload & Validation"
+    status: IMPLEMENTED
+    endpoints:
+      - "POST /api/v1/patient/prescriptions"
+      - "GET /api/v1/patient/prescriptions"
+      - "POST /api/v1/admin/prescriptions/{id}/approve"
+    testMethods:
+      - "com.capsule.prescription.PrescriptionIntegrationTest#shouldCreatePrescriptionSuccessfully"
+      - "com.capsule.admin.AdminVerificationIntegrationTest#shouldAllowAdminToApproveAndRejectPrescriptions"
+    notes: "Validates future expiry, items array, encrypted files, and optional doctor confirmation."
+
+  - id: FR5
+    name: "Donor Medicine Listing Creation & Classification"
+    status: IMPLEMENTED
+    endpoints:
+      - "POST /api/v1/donor/listings"
+      - "GET /api/v1/donor/listings"
+      - "POST /api/v1/admin/listings/{id}/approve"
+    testMethods:
+      - "com.capsule.listing.ListingIntegrationTest#shouldAllowApprovedPharmacyDonorToCreateListingForClassB"
+      - "com.capsule.listing.ListingIntegrationTest#shouldRejectIndividualDonorForClassB"
+      - "com.capsule.listing.ListingIntegrationTest#shouldRejectListingForClassCClinicianAdministered"
+      - "com.capsule.listing.ListingIntegrationTest#shouldAllowListingForClassDAndKeepPendingUntilSpecialRiskVerified"
+    notes: "Class B restricted to pharmacies; Class D requires special risk verification before approval."
+
+  - id: FR6
+    name: "Smart Matching & Proximity Ranking"
+    status: IMPLEMENTED
+    endpoints:
+      - "GET /api/v1/patient/prescriptions/{prescriptionId}/items/{itemId}/matches"
+    testMethods:
+      - "com.capsule.matching.MatchingIntegrationTest#testRankingOrderCoverageDistanceExpiryTiebreak"
+      - "com.capsule.matching.MatchingIntegrationTest#testRemainingNeedMathWithPartialClaims"
+      - "com.capsule.demo.DemoDataSeederIntegrationTest#shouldReturnRankedResultsForDemoPatientMatch"
+    notes: "Matches on exact strength or label; ranks by coverage, distance (Haversine), and FEFO expiry."
+
+  - id: FR7
+    name: "Medicine Claim Creation & Reservation Lock"
+    status: IMPLEMENTED
+    endpoints:
+      - "POST /api/v1/patient/claims"
+      - "GET /api/v1/patient/claims"
+    testMethods:
+      - "com.capsule.claim.ClaimIntegrationTest#testDuplicateActiveClaimReturns409"
+      - "com.capsule.claim.ClaimConcurrencyTest#testCompetingApprovalsNeverExceedAvailableQuantity"
+    notes: "Pessimistic lock reserves listing quantity; duplicate active claims prohibited."
+
+  - id: FR8
+    name: "Administrative Claim Review & Handover Arrangement"
+    status: IMPLEMENTED
+    endpoints:
+      - "GET /api/v1/admin/claims"
+      - "POST /api/v1/admin/claims/{id}/approve"
+      - "POST /api/v1/admin/claims/{id}/arrange-handover"
+      - "POST /api/v1/admin/claims/{id}/reject"
+    testMethods:
+      - "com.capsule.claim.AdminClaimWorkQueueIntegrationTest#testAdminClaimsQueueOrderingAndFilters"
+      - "com.capsule.claim.AdminClaimWorkQueueIntegrationTest#testHandoverNoteAndDateVisibilityAndAccessControl"
+    notes: "Claims sorted urgent first, then oldest; handover note visible only to counterparty & admin."
+
+  - id: FR9
+    name: "Two-Party Physical Handover Confirmation"
+    status: IMPLEMENTED
+    endpoints:
+      - "POST /api/v1/claims/{id}/confirm-handover"
+    testMethods:
+      - "com.capsule.claim.ClaimIntegrationTest#testFullHappyPathClaimLifecycle"
+      - "com.capsule.claim.ClaimConcurrencyTest#testBothPartiesConfirmHandoverSimultaneously"
+    notes: "Both patient and donor confirm handover before status transitions to COMPLETED and stock deducts."
+
+  - id: FR10
+    name: "Issue Reporting & Safety Flagging"
+    status: IMPLEMENTED
+    endpoints:
+      - "POST /api/v1/claims/{id}/report-issue"
+      - "POST /api/v1/reports"
+      - "GET /api/v1/admin/user-reports"
+    testMethods:
+      - "com.capsule.claim.ClaimIntegrationTest#testIssueReportAndResolve"
+      - "com.capsule.report.UserReportIntegrationTest#testAdminReportQueueOrderingAndDetail"
+    notes: "Transitions claim to ISSUE_REPORTED and triggers administrative audit and safety review."
+
+  - id: FR11
+    name: "Scheduled Background Automation"
+    status: IMPLEMENTED
+    endpoints:
+      - "GET /actuator/health"
+    testMethods:
+      - "com.capsule.jobs.ScheduledJobsIntegrationTest#testListingExpiryThresholdBoundaries"
+      - "com.capsule.jobs.ScheduledJobsIntegrationTest#testStaleClaimRequestJob"
+      - "com.capsule.jobs.SchedulerBeansPresenceTest#testSchedulerBeansPresentWhenJobsEnabledIsTrue"
+    notes: "Nightly listing expiry check; 6-hourly stale claim reservation release; idempotent batched sweeps."
+
+  - id: FR12
+    name: "Executive & Operational Summary Reporting"
+    status: IMPLEMENTED
+    endpoints:
+      - "GET /api/v1/admin/reports/verifications-summary"
+      - "GET /api/v1/admin/reports/handovers-summary"
+      - "GET /api/v1/admin/reports/listings-summary"
+    testMethods:
+      - "com.capsule.report.AdminSummaryReportsIntegrationTest#testVerificationsSummaryReport"
+      - "com.capsule.report.AdminSummaryReportsIntegrationTest#testHandoversSummaryReport"
+      - "com.capsule.report.AdminSummaryReportsIntegrationTest#testListingsSummaryReport"
+    notes: "Aggregate operational metrics, stuck claims detection, and category-level inventory counts."
+
+  - id: FR13
+    name: "Mobile Push & Notification Dispatch"
+    status: IMPLEMENTED
+    endpoints:
+      - "POST /api/v1/devices"
+      - "DELETE /api/v1/devices/{id}"
+      - "GET /api/v1/notifications"
+    testMethods:
+      - "com.capsule.notification.NotificationIntegrationTest#testDeviceTokenUpsertAndDelete"
+      - "com.capsule.notification.NotificationIntegrationTest#testReadAndUnreadCountOperations"
+    notes: "Dispatches FCM push notifications and system inbox notifications for key state transitions."
+
+  - id: NFR1
+    name: "Zero-Knowledge PII Protection & Data Sanitization"
+    status: IMPLEMENTED
+    endpoints:
+      - "GET /api/v1/donor/claims"
+      - "GET /api/v1/patient/prescriptions/{prescriptionId}/items/{itemId}/matches"
+    testMethods:
+      - "com.capsule.claim.ClaimIntegrationTest#testPrivacyMaskingStrictEnforcement"
+      - "com.capsule.security.LogSanitizationIntegrationTest#shouldSanitizeLogsAcrossAuthenticationAndStorage"
+      - "com.capsule.security.LogSanitizationIntegrationTest#shouldSanitizeLogsOnDuplicateEmailRegistration"
+    notes: "Strips counterparty names, addresses, phones from match and claim payloads; sanitizes logs."
+
+  - id: NFR2
+    name: "Rate Limiting & DoS Hardening"
+    status: IMPLEMENTED
+    endpoints:
+      - "POST /api/v1/auth/login"
+      - "POST /api/v1/auth/register"
+    testMethods:
+      - "com.capsule.security.RateLimitingIntegrationTest#shouldReturn429WhenIpLimitExceeded"
+      - "com.capsule.security.RateLimitingIntegrationTest#shouldNotAllowSpoofedFirstXffHeaderToBypassRateLimit"
+    notes: "Caffeine cache token bucket limiter with rightmost X-Forwarded-For trusted hop IP resolution."
+
+  - id: NFR3
+    name: "Cryptographic File Storage & Document Protection"
+    status: IMPLEMENTED
+    endpoints:
+      - "POST /api/v1/files"
+      - "GET /api/v1/files/{id}"
+    testMethods:
+      - "com.capsule.file.FileIntegrationTest#shouldUploadValidFileSuccessfully"
+      - "com.capsule.file.FileIntegrationTest#shouldVerifyFileOnDiskIsNotPlaintext"
+      - "com.capsule.file.FileIntegrationTest#shouldAllowOwnerToDownloadWithRequiredSecurityHeaders"
+      - "com.capsule.file.FileIntegrationTest#shouldAllowAdminToDownloadAndRecordAudit"
+    notes: "AES-256 GCM client-encrypted blob storage; MIME and 10MB size limits enforced."
+
+  - id: NFR4
+    name: "JWT Token Security & Session Invalidation"
+    status: IMPLEMENTED
+    endpoints:
+      - "POST /api/v1/auth/login"
+      - "POST /api/v1/auth/refresh"
+    testMethods:
+      - "com.capsule.auth.AuthIntegrationTest#shouldSeedAdminUserOnStartup"
+      - "com.capsule.security.ProductionProfileValidationTest#shouldRejectWeakOrExampleJwtSecret"
+    notes: "15-minute access token; 7-day rotating refresh token family with reuse attack detection."

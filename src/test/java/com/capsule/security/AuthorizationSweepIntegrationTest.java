@@ -115,7 +115,7 @@ class AuthorizationSweepIntegrationTest {
             HandlerMethod handler = entry.getValue();
 
             String className = handler.getBeanType().getName();
-            if (!className.startsWith("com.capsule.controller")) {
+            if (!className.startsWith("com.capsule.controller") || className.contains("TestSecurityController")) {
                 continue;
             }
 
@@ -197,7 +197,7 @@ class AuthorizationSweepIntegrationTest {
             HandlerMethod handler = entry.getValue();
 
             String className = handler.getBeanType().getName();
-            if (!className.startsWith("com.capsule.controller")) continue;
+            if (!className.startsWith("com.capsule.controller") || className.contains("TestSecurityController")) continue;
 
             Set<RequestMethod> methods = info.getMethodsCondition().getMethods();
             Set<String> patterns = info.getPatternValues();

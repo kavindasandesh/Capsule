@@ -212,8 +212,8 @@ This file records every assumption made during implementation. Review and update
 68. **Strict Jackson Deserialization (Mass Assignment Prevention)**:
     `spring.jackson.deserialization.fail-on-unknown-properties` is enabled (`true`). Request payloads containing unmapped or privileged fields (e.g. `role`, `verificationStatus`, `isBlocked`, `verifiedBy`) fail deserialization immediately with HTTP 400 Bad Request ("Unrecognized field: ...") via `GlobalExceptionHandler`, preventing mass assignment at the gateway layer.
 
-69. **In-Memory Sliding-Window Rate Limiting**:
-    Authentication routes (`/api/v1/auth/login`, `/api/v1/auth/register`, `/api/v1/auth/refresh`) enforce dual-tier sliding-window rate limits (per-IP and per-account/email) returning HTTP 429 Too Many Requests with standard `Retry-After` headers. In-memory tracking (`RateLimiterService`) uses thread-safe timestamp deques. Reverse proxy client IP forwarding is respected when `capsule.security.trust-proxy = true` via `X-Forwarded-For`. A distributed rate limiter (e.g., Redis) is planned for multi-replica deployments.
+69. **In-Memory Fixed-Window Rate Limiting**:
+    Authentication routes (`/api/v1/auth/login`, `/api/v1/auth/register`, `/api/v1/auth/refresh`) enforce dual-tier fixed-window rate limits (per-IP and per-account/email) returning HTTP 429 Too Many Requests with standard `Retry-After` headers. In-memory tracking (`RateLimiterService`) uses a single bounded, expiring Caffeine cache storing `WindowState(long windowStartMillis, int count)` records updated atomically via `Cache.asMap().compute(key, ...)`. This fixed-window algorithm guarantees atomic checks and increments without cache drift or race conditions under high concurrency. Reverse proxy client IP forwarding is respected when `capsule.security.trust-proxy = true` via `X-Forwarded-For`. A distributed rate limiter (e.g., Redis) is planned for multi-replica deployments.
 
 70. **Account Lockout vs Email Rate Limiting Defense**:
     Authentication abuse is defended at two distinct levels: sliding-window email rate limiting provides short-term throttling against automated credential stuffing without locking the victim's account, while persistent failed-attempt tracking triggers administrative account locking (`is_blocked = true`) after exceeding defined thresholds.
@@ -245,6 +245,23 @@ This file records every assumption made during implementation. Review and update
       - `/actuator/health` (Infrastructure health probe)
       - `/swagger-ui/**`, `/v3/api-docs/**` (API documentation — only available in `dev` profile; disabled/404 in `prod`)
     - **All other endpoints** strictly require an `Authorization: Bearer <token>` header; missing or invalid tokens return **HTTP 401 Unauthorized**.
+
+## Phase 6B Hardening & Part 2 Deliverables
+
+75. **Rate Limiting Reverse Proxy Hop Traversal**:
+    When `capsule.security.trust-proxy = true`, the client IP is extracted from the right side of the `X-Forwarded-For` header rather than the leftmost value. The index is determined by `capsule.security.trusted-proxy-hops` (defaulting to 1). This prevents spoofing attacks where an attacker prepends arbitrary fake IPs to the `X-Forwarded-For` chain.
+
+76. **Dynamic Rate Limiter Cache Expiry with Safety Margin**:
+    The rate limiter's internal Caffeine cache expiration is dynamically calculated at startup from the maximum configured rate limit window (`max(ipLimitWindow, emailLimitWindow)`) plus a configurable safety margin (defaulting to 60 seconds). If the configured cache expiration is shorter than the longest window plus margin, startup validation fails fast to prevent premature key eviction.
+
+77. **Production Profile Strict Rate Limit Enforcement**:
+    `ProductionProfileValidator` requires `capsule.security.rate-limit.enabled` to be explicitly set to `true` when running under the `prod` profile, failing application startup if rate limiting is disabled.
+
+78. **Synthetic Demo Dataset Integrity**:
+    `DemoDataSeeder` runs exclusively under the `demo` profile (or when `capsule.demo.seed.enabled=true`). All generated users, listings, claims, and reports are populated with valid synthetic relationships (including real PNG byte images for identity documents and medicine photos). Shelf-life validations, doctor confirmations for Class D medicines, and claim concurrency sequencing rules are enforced cleanly during data loading.
+
+79. **Requirements Traceability Matrix Reflection Guarantee**:
+    `docs/TRACEABILITY.md` is backed by `docs/traceability.yml` and strictly verified by `TraceabilityTest.java`. Any drift in endpoint URL patterns or test method names between documentation and production source code fails the automated build immediately.
 
 
 

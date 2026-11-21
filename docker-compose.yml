@@ -56,6 +56,8 @@ services:
       CAPSULE_STORAGE_PATH: /var/capsule/storage
       ADMIN_EMAIL: ${ADMIN_EMAIL:-admin@capsule.lk}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:-Admin@Capsule2026}
+      DEMO_PASSWORD: ${DEMO_PASSWORD:-}
+      CAPSULE_DEMO_SEED_ENABLED: ${CAPSULE_DEMO_SEED_ENABLED:-true}
     ports:
       - "8080:8080"
     volumes:

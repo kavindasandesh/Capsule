@@ -100,7 +100,7 @@ public class JwtService {
             Claims claims = extractClaims(token);
             return !claims.getExpiration().before(new Date());
         } catch (JwtException | IllegalArgumentException e) {
-            log.debug("Invalid JWT token: {}", e.getMessage());
+            log.debug("Invalid JWT token: {}", e.getClass().getSimpleName());
             return false;
         }
     }

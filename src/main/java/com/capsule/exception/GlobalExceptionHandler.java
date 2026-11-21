@@ -218,7 +218,7 @@ public class GlobalExceptionHandler {
                     .build();
             return ResponseEntity.status(HttpStatus.CONFLICT).body(errorResponse);
         }
-        log.error("Data integrity violation on path: {}", request.getRequestURI(), ex);
+        log.error("Data integrity violation on path: {}", request.getRequestURI());
         ErrorResponse errorResponse = ErrorResponse.builder()
                 .timestamp(OffsetDateTime.now(ZoneOffset.UTC))
                 .status(HttpStatus.INTERNAL_SERVER_ERROR.value())

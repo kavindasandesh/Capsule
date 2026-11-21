@@ -48,7 +48,7 @@ class ProductionProfileRuntimeIntegrationTest {
         registry.add("springdoc.api-docs.enabled", () -> "false");
         registry.add("springdoc.swagger-ui.enabled", () -> "false");
         registry.add("admin.email", () -> "admin_prod@capsule.lk");
-        registry.add("admin.password", () -> "AdminProd123!");
+        registry.add("admin.password", () -> "StrongProductionAdminPass2026!#");
     }
 
     @Autowired

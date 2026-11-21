@@ -4,13 +4,10 @@
 FROM eclipse-temurin:21-jdk AS builder
 WORKDIR /workspace
 
-# Copy Maven wrapper and POM first for layer caching
+# Copy Maven wrapper, POM and source to build jar
 COPY .mvn/ .mvn/
 COPY mvnw pom.xml ./
 RUN chmod +x mvnw
-RUN ./mvnw dependency:go-offline -B
-
-# Copy application source code and build jar
 COPY src/ src/
 RUN ./mvnw clean package -DskipTests -B
 

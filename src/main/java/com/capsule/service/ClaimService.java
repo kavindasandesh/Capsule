@@ -375,7 +375,7 @@ public class ClaimService {
                 saved.getId()
         );
 
-        log.info("Issue reported on claim {} by user {}: {}", claimId, userId, reason);
+        log.info("Issue reported on claim {} by user {}", claimId, userId);
         return mapToResponse(saved);
     }
 

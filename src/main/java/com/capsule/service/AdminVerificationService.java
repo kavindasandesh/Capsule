@@ -157,7 +157,7 @@ public class AdminVerificationService {
                 userId
         );
 
-        log.info("User REJECTED: id={} by admin={} reason={}", userId, adminId, reason);
+        log.info("User REJECTED: id={} by admin={}", userId, adminId);
         return mapUserToAdminResponse(saved);
     }
 
@@ -247,7 +247,7 @@ public class AdminVerificationService {
                 userId
         );
 
-        log.info("User BLOCKED: id={} by admin={} reason={}", userId, adminId, reason);
+        log.info("User BLOCKED: id={} by admin={}", userId, adminId);
         return mapUserToAdminResponse(saved);
     }
 
