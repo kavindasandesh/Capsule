@@ -6,7 +6,6 @@ import com.capsule.domain.UserRole;
 import com.capsule.domain.VerificationStatus;
 import com.capsule.dto.*;
 import com.capsule.repository.UserRepository;
-import com.capsule.service.PublicAliasService;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.security.Keys;
@@ -31,7 +30,6 @@ import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Date;
-import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;

@@ -3,7 +3,6 @@ package com.capsule.prescription;
 import com.capsule.domain.*;
 import com.capsule.dto.*;
 import com.capsule.repository.MedicineCatalogRepository;
-import com.capsule.repository.StoredFileRepository;
 import com.capsule.repository.UserRepository;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.DisplayName;

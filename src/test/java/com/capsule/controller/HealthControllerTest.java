@@ -7,7 +7,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 
@@ -21,10 +21,10 @@ class HealthControllerTest {
     @Autowired
     private MockMvc mockMvc;
 
-    @MockBean
+    @MockitoBean
     private JwtService jwtService;
 
-    @MockBean
+    @MockitoBean
     private UserRepository userRepository;
 
     @Test
@@ -46,7 +46,7 @@ class HealthControllerTest {
         mockMvc.perform(get("/api/v1/health")
                         .accept(MediaType.APPLICATION_JSON))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.status").value(org.hamcrest.Matchers.isOneOf("UP", "DOWN")))
+                .andExpect(jsonPath("$.status").value(org.hamcrest.Matchers.oneOf("UP", "DOWN")))
                 .andExpect(jsonPath("$.application").doesNotExist())
                 .andExpect(jsonPath("$.profile").doesNotExist())
                 .andExpect(jsonPath("$.timestamp").doesNotExist())

@@ -7,6 +7,7 @@ import com.capsule.dto.CreatePrescriptionRequest;
 import com.capsule.dto.PrescriptionItemRequest;
 import com.capsule.repository.*;
 import com.capsule.security.JwtService;
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -26,7 +27,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
-import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -216,13 +216,13 @@ class AdminClaimWorkQueueIntegrationTest {
                 .andExpect(status().isOk());
 
         // Get prescription item IDs
-        Map rxData1 = objectMapper.readValue(mockMvc.perform(get("/api/v1/patient/prescriptions/" + rxId1)
-                .header("Authorization", "Bearer " + token(patientNonUrgent))).andReturn().getResponse().getContentAsString(), Map.class);
-        UUID itemId1 = UUID.fromString(((Map) ((List) rxData1.get("items")).get(0)).get("id").toString());
+        JsonNode rxData1 = objectMapper.readTree(mockMvc.perform(get("/api/v1/patient/prescriptions/" + rxId1)
+                .header("Authorization", "Bearer " + token(patientNonUrgent))).andReturn().getResponse().getContentAsString());
+        UUID itemId1 = UUID.fromString(rxData1.path("items").get(0).path("id").asText());
 
-        Map rxData2 = objectMapper.readValue(mockMvc.perform(get("/api/v1/patient/prescriptions/" + rxId2)
-                .header("Authorization", "Bearer " + token(patientUrgent))).andReturn().getResponse().getContentAsString(), Map.class);
-        UUID itemId2 = UUID.fromString(((Map) ((List) rxData2.get("items")).get(0)).get("id").toString());
+        JsonNode rxData2 = objectMapper.readTree(mockMvc.perform(get("/api/v1/patient/prescriptions/" + rxId2)
+                .header("Authorization", "Bearer " + token(patientUrgent))).andReturn().getResponse().getContentAsString());
+        UUID itemId2 = UUID.fromString(rxData2.path("items").get(0).path("id").asText());
 
         // Claim 1 created first (non-urgent)
         mockMvc.perform(post("/api/v1/patient/claims")
@@ -300,9 +300,9 @@ class AdminClaimWorkQueueIntegrationTest {
                         .header("Authorization", "Bearer " + token(admin)))
                 .andExpect(status().isOk());
 
-        Map rxData = objectMapper.readValue(mockMvc.perform(get("/api/v1/patient/prescriptions/" + rxId)
-                .header("Authorization", "Bearer " + token(patientUrgent))).andReturn().getResponse().getContentAsString(), Map.class);
-        UUID itemId = UUID.fromString(((Map) ((List) rxData.get("items")).get(0)).get("id").toString());
+        JsonNode rxData = objectMapper.readTree(mockMvc.perform(get("/api/v1/patient/prescriptions/" + rxId)
+                .header("Authorization", "Bearer " + token(patientUrgent))).andReturn().getResponse().getContentAsString());
+        UUID itemId = UUID.fromString(rxData.path("items").get(0).path("id").asText());
 
         // Create claim
         MvcResult claimRes = mockMvc.perform(post("/api/v1/patient/claims")

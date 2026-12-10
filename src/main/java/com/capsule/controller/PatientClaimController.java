@@ -4,7 +4,6 @@ import com.capsule.dto.CancelClaimRequest;
 import com.capsule.dto.ClaimResponse;
 import com.capsule.dto.CreateClaimRequest;
 import com.capsule.dto.PageResponse;
-import com.capsule.dto.ReportIssueRequest;
 import com.capsule.security.UserPrincipal;
 import com.capsule.service.ClaimService;
 import io.swagger.v3.oas.annotations.Operation;

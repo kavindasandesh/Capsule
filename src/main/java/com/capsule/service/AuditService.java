@@ -2,7 +2,6 @@ package com.capsule.service;
 
 import com.capsule.repository.AuditLogRepository;
 import com.capsule.domain.AuditLog;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;

@@ -19,6 +19,8 @@ import java.util.UUID;
 @AllArgsConstructor
 public class UserPrincipal implements UserDetails {
 
+    private static final long serialVersionUID = 1L;
+
     private final UUID id;
     private final String email;
     private final String password;
@@ -26,7 +28,7 @@ public class UserPrincipal implements UserDetails {
     private final VerificationStatus verificationStatus;
     private final boolean isBlocked;
     private final String publicAlias;
-    private final Collection<? extends GrantedAuthority> authorities;
+    private final transient Collection<? extends GrantedAuthority> authorities;
 
     public static UserPrincipal fromUser(User user) {
         List<GrantedAuthority> authorities = List.of(
@@ -47,7 +49,12 @@ public class UserPrincipal implements UserDetails {
 
     @Override
     public Collection<? extends GrantedAuthority> getAuthorities() {
-        return authorities;
+        if (authorities != null) {
+            return authorities;
+        }
+        return role != null
+                ? List.of(new SimpleGrantedAuthority("ROLE_" + role.name()))
+                : List.of();
     }
 
     @Override

@@ -4,13 +4,14 @@ import com.capsule.domain.*;
 import com.capsule.dto.*;
 import com.capsule.repository.*;
 import com.capsule.service.AuditService;
+import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.mock.mockito.SpyBean;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.context.DynamicPropertyRegistry;
@@ -92,7 +93,7 @@ class AdminVerificationIntegrationTest {
     @Autowired
     private org.springframework.security.crypto.password.PasswordEncoder passwordEncoder;
 
-    @SpyBean
+    @MockitoSpyBean
     private AuditService auditService;
 
     private static final byte[] VALID_PDF = "%PDF-1.4\n1 0 obj\n<<>>\nendobj\ntrailer\n<<>>\n%%EOF".getBytes();
@@ -532,7 +533,7 @@ class AdminVerificationIntegrationTest {
         assertThat(logs).isNotEmpty();
         AuditLog logEntry = logs.get(0);
 
-        Map<String, Object> details = objectMapper.readValue(logEntry.getDetails(), Map.class);
+        Map<String, Object> details = objectMapper.readValue(logEntry.getDetails(), new TypeReference<>() {});
         assertThat(details).containsOnlyKeys("action", "adminId", "entityId", "reason");
         assertThat(details.get("action")).isEqualTo("USER_REJECT");
         assertThat(details.get("reason")).isEqualTo(reasonText);

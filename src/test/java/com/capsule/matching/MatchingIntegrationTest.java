@@ -4,7 +4,6 @@ import com.capsule.domain.*;
 import com.capsule.dto.MatchedListingResponse;
 import com.capsule.repository.*;
 import com.capsule.security.JwtService;
-import com.capsule.security.UserPrincipal;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;

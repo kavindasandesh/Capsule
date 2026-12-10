@@ -1,6 +1,5 @@
 package com.capsule.repository;
 
-import com.capsule.domain.DosageForm;
 import com.capsule.domain.MedicineCatalog;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;

@@ -2,7 +2,6 @@ package com.capsule.controller;
 
 import com.capsule.domain.FilePurpose;
 import com.capsule.dto.FileUploadResponse;
-import com.capsule.exception.BadRequestException;
 import com.capsule.repository.UserRepository;
 import com.capsule.security.UserPrincipal;
 import com.capsule.service.FileService;

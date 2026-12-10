@@ -1,10 +1,7 @@
 package com.capsule.claim;
 
 import com.capsule.domain.*;
-import com.capsule.dto.CreateClaimRequest;
 import com.capsule.repository.*;
-import com.capsule.security.JwtService;
-import com.capsule.security.UserPrincipal;
 import com.capsule.service.AdminClaimService;
 import com.capsule.service.ClaimService;
 import org.junit.jupiter.api.BeforeEach;

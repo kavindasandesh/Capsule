@@ -3,7 +3,6 @@ package com.capsule.jobs;
 import com.capsule.domain.*;
 import com.capsule.repository.*;
 import com.capsule.service.ClaimService;
-import com.capsule.service.NotificationService;
 import com.capsule.storage.FileStorageService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -14,7 +13,6 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.TestPropertySource;
-import org.springframework.transaction.annotation.Transactional;
 
 import java.io.ByteArrayInputStream;
 import java.math.BigDecimal;

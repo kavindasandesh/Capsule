@@ -4,7 +4,6 @@ import com.capsule.domain.*;
 import com.capsule.dto.*;
 import com.capsule.repository.*;
 import com.capsule.security.JwtService;
-import com.capsule.security.UserPrincipal;
 import com.capsule.service.AuditService;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -14,7 +13,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.mock.mockito.SpyBean;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.http.MediaType;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.DynamicPropertyRegistry;
@@ -27,7 +26,6 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
-import java.util.List;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -101,7 +99,7 @@ class ClaimIntegrationTest {
     @Autowired
     private PasswordEncoder passwordEncoder;
 
-    @SpyBean
+    @MockitoSpyBean
     private AuditService auditService;
 
     private User patient;

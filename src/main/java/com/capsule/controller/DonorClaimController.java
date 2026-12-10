@@ -1,14 +1,11 @@
 package com.capsule.controller;
 
-import com.capsule.dto.ClaimResponse;
 import com.capsule.dto.DonorClaimResponse;
 import com.capsule.dto.PageResponse;
-import com.capsule.dto.ReportIssueRequest;
 import com.capsule.security.UserPrincipal;
 import com.capsule.service.ClaimService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
-import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;

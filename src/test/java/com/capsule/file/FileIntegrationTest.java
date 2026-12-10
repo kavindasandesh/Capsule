@@ -1,7 +1,6 @@
 package com.capsule.file;
 
 import com.capsule.domain.DonorType;
-import com.capsule.domain.FilePurpose;
 import com.capsule.domain.StoredFile;
 import com.capsule.domain.User;
 import com.capsule.domain.UserRole;

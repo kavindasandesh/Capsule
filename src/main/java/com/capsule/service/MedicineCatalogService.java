@@ -5,7 +5,6 @@ import com.capsule.domain.MedicineCatalog;
 import com.capsule.domain.MedicineCatalogDosageForm;
 import com.capsule.dto.MedicineCatalogRequest;
 import com.capsule.dto.MedicineCatalogResponse;
-import com.capsule.exception.BadRequestException;
 import com.capsule.exception.ConflictException;
 import com.capsule.exception.DuplicateResourceException;
 import com.capsule.exception.ResourceNotFoundException;

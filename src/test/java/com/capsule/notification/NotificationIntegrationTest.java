@@ -5,17 +5,13 @@ import com.capsule.domain.Notification;
 import com.capsule.domain.User;
 import com.capsule.domain.UserRole;
 import com.capsule.domain.VerificationStatus;
-import com.capsule.dto.NotificationResponse;
-import com.capsule.dto.PageResponse;
 import com.capsule.dto.RegisterDeviceTokenRequest;
 import com.capsule.repository.DeviceTokenRepository;
 import com.capsule.repository.NotificationRepository;
 import com.capsule.repository.UserRepository;
 import com.capsule.security.JwtService;
-import com.capsule.security.UserPrincipal;
 import com.capsule.service.FcmPushSender;
 import com.capsule.service.NotificationService;
-import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -23,13 +19,12 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.mock.mockito.SpyBean;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.http.MediaType;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
-import org.springframework.test.web.servlet.MvcResult;
 import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
@@ -94,7 +89,7 @@ class NotificationIntegrationTest {
     @Autowired
     private PasswordEncoder passwordEncoder;
 
-    @SpyBean
+    @MockitoSpyBean
     private FcmPushSender fcmPushSender;
 
     private User user1;

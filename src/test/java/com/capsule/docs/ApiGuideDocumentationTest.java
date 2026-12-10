@@ -186,9 +186,7 @@ class ApiGuideDocumentationTest {
         assertThat(schemas.isObject()).isTrue();
 
         Set<String> openApiProperties = new HashSet<>();
-        Iterator<Map.Entry<String, JsonNode>> schemaFields = schemas.fields();
-        while (schemaFields.hasNext()) {
-            Map.Entry<String, JsonNode> schemaEntry = schemaFields.next();
+        for (Map.Entry<String, JsonNode> schemaEntry : schemas.properties()) {
             JsonNode properties = schemaEntry.getValue().path("properties");
             if (properties.isObject()) {
                 Iterator<String> propNames = properties.fieldNames();

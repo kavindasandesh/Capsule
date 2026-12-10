@@ -1,7 +1,6 @@
 package com.capsule.claim;
 
 import com.capsule.domain.*;
-import com.capsule.dto.CreateClaimRequest;
 import com.capsule.dto.RequestDoctorConfirmationRequest;
 import com.capsule.repository.*;
 import com.capsule.security.JwtService;

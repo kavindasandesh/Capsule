@@ -2,8 +2,7 @@ capsule:
   jobs:
     enabled: false
   rate-limit:
-    auth:
-      ip:
-        max-requests: 1000
-      email:
-        max-requests: 1000
+    ip:
+      max-requests: 1000
+    email:
+      max-requests: 1000
