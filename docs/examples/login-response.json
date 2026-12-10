@@ -1,0 +1,19 @@
+{
+    "accessToken": "<access-token>",
+    "refreshToken": "<access-token>",
+    "tokenType":  "Bearer",
+    "expiresIn":  900,
+    "user":  {
+                 "id":  "6954f53c-5420-4482-a4c2-17aa73dddbb5",
+                 "email":  "patient1@demo.capsule.test",
+                 "fullName":  "Smoke Patient 1795349193666",
+                 "role":  "PATIENT",
+                 "district":  "Colombo",
+                 "latitude":  6.9271000,
+                 "longitude":  79.8612000,
+                 "verificationStatus":  "PENDING",
+                 "publicAlias":  "PT-UKCSBN",
+                 "createdAt":  "2026-11-22T12:06:33.944843Z",
+                 "resubmissionCount":  0
+             }
+}

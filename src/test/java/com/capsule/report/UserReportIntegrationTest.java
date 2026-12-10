@@ -516,7 +516,7 @@ class UserReportIntegrationTest {
 
     @Test
     @DisplayName("Admin user-reports queue orders OPEN first, then oldest, and supports start-review")
-    void testAdminReportQueueOrderingAndDetail() throws Exception {
+    void testAdminReportQueueOrderingAndFilters() throws Exception {
         Listing listing = createListing(donor);
 
         Report r1 = reportRepository.save(Report.builder()

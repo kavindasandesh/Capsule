@@ -1,0 +1,1 @@
+{"timestamp":"2026-11-22T12:07:22.100322306Z","status":429,"error":"Too Many Requests","message":"Rate limit exceeded for IP. Please retry after 14 seconds.","path":"/api/v1/auth/refresh"}

@@ -5,7 +5,8 @@
 
 [CmdletBinding()]
 param (
-    [string]$BaseUrl = "http://localhost:8080"
+    [string]$BaseUrl = "http://localhost:8080",
+    [switch]$SaveExamples
 )
 
 $ErrorActionPreference = "Stop"
@@ -137,6 +138,35 @@ function Upload-CapsuleFile {
     }
 }
 
+function Save-SanitizedExample {
+    param(
+        [string]$FileName,
+        [object]$Data
+    )
+    if (-not $SaveExamples) { return }
+    $dir = "docs/examples"
+    if (-not (Test-Path $dir)) {
+        New-Item -ItemType Directory -Path $dir -Force | Out-Null
+    }
+    $rawJson = $Data
+    if ($Data -isnot [string]) {
+        $rawJson = $Data | ConvertTo-Json -Depth 10
+    }
+    # Sanitise tokens, credentials and dynamic timestamp emails
+    $sanitised = $rawJson -replace '"accessToken"\s*:\s*".*?"', '"accessToken": "<access-token>"'
+    $sanitised = $sanitised -replace '"refreshToken"\s*:\s*".*?"', '"refreshToken": "<access-token>"'
+    $sanitised = $sanitised -replace '"token"\s*:\s*".*?"', '"token": "<access-token>"'
+    $sanitised = $sanitised -replace '"password"\s*:\s*".*?"', '"password": "<password>"'
+    $sanitised = $sanitised -replace 'smoke_pt_\d+@demo\.capsule\.test', 'patient1@demo.capsule.test'
+    $sanitised = $sanitised -replace 'smoke_dn_\d+@demo\.capsule\.test', 'donor1@demo.capsule.test'
+    $sanitised = $sanitised -replace 'smoke_dr_\d+@demo\.capsule\.test', 'doctor1@demo.capsule.test'
+    $sanitised = $sanitised -replace [regex]::Escape($DemoPassword), '<password>'
+    $sanitised = $sanitised -replace [regex]::Escape($AdminPassword), '<password>'
+    $filePath = Join-Path $dir $FileName
+    [System.IO.File]::WriteAllText($filePath, $sanitised, [System.Text.UTF8Encoding]::new($false))
+    Write-Host "  [SAVED EXAMPLE] $filePath" -ForegroundColor DarkCyan
+}
+
 # 1. System Health Check
 Write-Host "`n[1/13] Checking Actuator Health..." -ForegroundColor Yellow
 $health = Invoke-CapsuleApi -Method "GET" -Path "/actuator/health" -StepDescription "Health probe returns UP"
@@ -158,7 +188,7 @@ $doctorNic    = "1992$rand"
 Write-Host "`n[2/13] Registering unique accounts for this run (suffix: $ts)..." -ForegroundColor Yellow
 
 # Register Patient
-$patientReg = Invoke-CapsuleApi -Method "POST" -Path "/api/v1/auth/register" -Body @{
+$patientRegBody = @{
     email     = $patientEmail
     password  = $DemoPassword
     fullName  = "Smoke Patient $ts"
@@ -167,11 +197,12 @@ $patientReg = Invoke-CapsuleApi -Method "POST" -Path "/api/v1/auth/register" -Bo
     district  = "Colombo"
     latitude  = 6.9271
     longitude = 79.8612
-} -StepDescription "Registered Patient ($patientEmail)"
+}
+$patientReg = Invoke-CapsuleApi -Method "POST" -Path "/api/v1/auth/register" -Body $patientRegBody -StepDescription "Registered Patient ($patientEmail)"
 $patientId = $patientReg.id
 
 # Register Pharmacy Donor
-$donorReg = Invoke-CapsuleApi -Method "POST" -Path "/api/v1/auth/register" -Body @{
+$donorRegBody = @{
     email                  = $donorEmail
     password               = $DemoPassword
     fullName               = "Smoke Pharmacy Owner $ts"
@@ -184,11 +215,12 @@ $donorReg = Invoke-CapsuleApi -Method "POST" -Path "/api/v1/auth/register" -Body
     district               = "Colombo"
     latitude               = 6.9300
     longitude              = 79.8650
-} -StepDescription "Registered Pharmacy Donor ($donorEmail)"
+}
+$donorReg = Invoke-CapsuleApi -Method "POST" -Path "/api/v1/auth/register" -Body $donorRegBody -StepDescription "Registered Pharmacy Donor ($donorEmail)"
 $donorId = $donorReg.id
 
 # Register Doctor
-$doctorReg = Invoke-CapsuleApi -Method "POST" -Path "/api/v1/auth/register" -Body @{
+$doctorRegBody = @{
     email              = $doctorEmail
     password           = $DemoPassword
     fullName           = "Smoke Doctor $ts"
@@ -198,26 +230,30 @@ $doctorReg = Invoke-CapsuleApi -Method "POST" -Path "/api/v1/auth/register" -Bod
     district           = "Colombo"
     latitude           = 6.9250
     longitude          = 79.8600
-} -StepDescription "Registered Doctor ($doctorEmail)"
+}
+$doctorReg = Invoke-CapsuleApi -Method "POST" -Path "/api/v1/auth/register" -Body $doctorRegBody -StepDescription "Registered Doctor ($doctorEmail)"
 $doctorId = $doctorReg.id
 
 Write-Host "`n[3/13] Authenticating new users to obtain bearer tokens..." -ForegroundColor Yellow
-$patientAuth = Invoke-CapsuleApi -Method "POST" -Path "/api/v1/auth/login" -Body @{
+$patientAuthBody = @{
     email    = $patientEmail
     password = $DemoPassword
-} -StepDescription "Patient login successful"
+}
+$patientAuth = Invoke-CapsuleApi -Method "POST" -Path "/api/v1/auth/login" -Body $patientAuthBody -StepDescription "Patient login successful"
 $patientToken = $patientAuth.accessToken
 
-$donorAuth = Invoke-CapsuleApi -Method "POST" -Path "/api/v1/auth/login" -Body @{
+$donorAuthBody = @{
     email    = $donorEmail
     password = $DemoPassword
-} -StepDescription "Donor login successful"
+}
+$donorAuth = Invoke-CapsuleApi -Method "POST" -Path "/api/v1/auth/login" -Body $donorAuthBody -StepDescription "Donor login successful"
 $donorToken = $donorAuth.accessToken
 
-$doctorAuth = Invoke-CapsuleApi -Method "POST" -Path "/api/v1/auth/login" -Body @{
+$doctorAuthBody = @{
     email    = $doctorEmail
     password = $DemoPassword
-} -StepDescription "Doctor login successful"
+}
+$doctorAuth = Invoke-CapsuleApi -Method "POST" -Path "/api/v1/auth/login" -Body $doctorAuthBody -StepDescription "Doctor login successful"
 $doctorToken = $doctorAuth.accessToken
 
 Write-Host "`n[4/13] Uploading required NIC and pharmacy licence files..." -ForegroundColor Yellow
@@ -251,7 +287,7 @@ $catalogId = $med.id
 $dosageForm = $med.allowedDosageForms[0]
 Write-Host "  Using catalog item: $($med.displayName) ($catalogId), Form: $dosageForm" -ForegroundColor Cyan
 
-$prescription = Invoke-CapsuleApi -Method "POST" -Path "/api/v1/patient/prescriptions" -Token $patientToken -Body @{
+$rxBody = @{
     issuedDate = (Get-Date).ToString("yyyy-MM-dd")
     fileIds    = @($rxFile.id)
     items      = @(
@@ -264,7 +300,8 @@ $prescription = Invoke-CapsuleApi -Method "POST" -Path "/api/v1/patient/prescrip
             quantityUnit  = "TABLET"
         }
     )
-} -StepDescription "Submitted prescription for $($med.displayName)"
+}
+$prescription = Invoke-CapsuleApi -Method "POST" -Path "/api/v1/patient/prescriptions" -Token $patientToken -Body $rxBody -StepDescription "Submitted prescription for $($med.displayName)"
 $rxId = $prescription.id
 $itemId = $prescription.items[0].id
 
@@ -274,7 +311,7 @@ $appRx = Invoke-CapsuleApi -Method "POST" -Path "/api/v1/admin/prescriptions/$rx
 Write-Host "`n[8/13] Donor creating listing with medicine photo..." -ForegroundColor Yellow
 $photoFile = Upload-CapsuleFile -Purpose "MEDICINE_PHOTO" -FileName "med_pack.png" -Token $donorToken -StepDescription "Uploaded medicine package photo"
 
-$listing = Invoke-CapsuleApi -Method "POST" -Path "/api/v1/donor/listings" -Token $donorToken -Body @{
+$listingBody = @{
     catalogId       = $catalogId
     dosageForm      = $dosageForm
     strengthValue   = 100.0
@@ -285,7 +322,8 @@ $listing = Invoke-CapsuleApi -Method "POST" -Path "/api/v1/donor/listings" -Toke
     listingType     = "DONATE"
     packagingSealed = $true
     photoFileIds    = @($photoFile.id)
-} -StepDescription "Created listing for $($med.displayName) (total: 50)"
+}
+$listing = Invoke-CapsuleApi -Method "POST" -Path "/api/v1/donor/listings" -Token $donorToken -Body $listingBody -StepDescription "Created listing for $($med.displayName) (total: 50)"
 $listingId = $listing.id
 
 Write-Host "`n[9/13] Admin approving listing..." -ForegroundColor Yellow
@@ -300,19 +338,21 @@ if (-not $matched) {
 }
 Write-Host "  [OK] Listing verified in smart matches (candidate count: $($matches.Count))" -ForegroundColor Green
 
-$claim = Invoke-CapsuleApi -Method "POST" -Path "/api/v1/patient/claims" -Token $patientToken -Body @{
+$claimBody = @{
     prescriptionItemId = $itemId
     listingId          = $listingId
     quantityRequested  = 20
-} -StepDescription "Created claim for quantity 20 on listing $listingId"
+}
+$claim = Invoke-CapsuleApi -Method "POST" -Path "/api/v1/patient/claims" -Token $patientToken -Body $claimBody -StepDescription "Created claim for quantity 20 on listing $listingId"
 $claimId = $claim.id
 
 Write-Host "`n[11/13] Admin approving claim and arranging handover..." -ForegroundColor Yellow
 $appClaim = Invoke-CapsuleApi -Method "POST" -Path "/api/v1/admin/claims/$claimId/approve" -Token $adminToken -StepDescription "Admin approved claim ID $claimId"
 
-$arrangedClaim = Invoke-CapsuleApi -Method "POST" -Path "/api/v1/admin/claims/$claimId/arrange-handover" -Token $adminToken -Body @{
+$arrangeBody = @{
     handoverNote = "Collect at Colombo Pharmacy Counter 1 with Reference ID"
-} -StepDescription "Admin arranged handover for claim ID $claimId"
+}
+$arrangedClaim = Invoke-CapsuleApi -Method "POST" -Path "/api/v1/admin/claims/$claimId/arrange-handover" -Token $adminToken -Body $arrangeBody -StepDescription "Admin arranged handover for claim ID $claimId"
 
 Write-Host "`n[12/13] Two-party physical handover confirmations..." -ForegroundColor Yellow
 $patientConfirm = Invoke-CapsuleApi -Method "POST" -Path "/api/v1/claims/$claimId/confirm-handover" -Token $patientToken -StepDescription "Patient confirmed physical receipt"
@@ -370,6 +410,121 @@ if ($donorClaimDetail.patientEmail -ne $null -or $donorClaimDetail.patientPhone 
     exit 1
 }
 Write-Host "  [OK] Donor response strictly privacy-masked: patientPublicAlias=$($donorClaimDetail.patientPublicAlias), zero PII leaked" -ForegroundColor Green
+
+if ($SaveExamples) {
+    Write-Host "`n[EXTRA] -SaveExamples switch active: Saving sanitized request/response pairs to docs/examples/..." -ForegroundColor Magenta
+
+    # 1. register
+    Save-SanitizedExample -FileName "register-request.json" -Data $patientRegBody
+    Save-SanitizedExample -FileName "register-response.json" -Data $patientReg
+
+    # 2. login
+    Save-SanitizedExample -FileName "login-request.json" -Data $patientAuthBody
+    Save-SanitizedExample -FileName "login-response.json" -Data $patientAuth
+
+    # 3. refresh
+    $refreshReqBody = @{ refreshToken = $patientAuth.refreshToken }
+    $refreshRes = Invoke-CapsuleApi -Method "POST" -Path "/api/v1/auth/refresh" -Body $refreshReqBody -StepDescription "Executed token refresh"
+    Save-SanitizedExample -FileName "refresh-request.json" -Data $refreshReqBody
+    Save-SanitizedExample -FileName "refresh-response.json" -Data $refreshRes
+
+    # 4. logout
+    $logoutReqBody = @{ refreshToken = $refreshRes.refreshToken }
+    $logoutRes = Invoke-CapsuleApi -Method "POST" -Path "/api/v1/auth/logout" -Body $logoutReqBody -StepDescription "Executed token logout"
+    Save-SanitizedExample -FileName "logout-request.json" -Data $logoutReqBody
+    Save-SanitizedExample -FileName "logout-response.json" -Data $logoutRes
+
+    # 5. file upload
+    Save-SanitizedExample -FileName "file-upload-request.json" -Data @{ purpose = "PRESCRIPTION" }
+    Save-SanitizedExample -FileName "file-upload-response.json" -Data $rxFile
+
+    # 6. create prescription
+    Save-SanitizedExample -FileName "create-prescription-request.json" -Data $rxBody
+    Save-SanitizedExample -FileName "create-prescription-response.json" -Data $prescription
+
+    # 7. matches
+    Save-SanitizedExample -FileName "matches-request.json" -Data @{}
+    $rawMatches = curl.exe -s -H "Authorization: Bearer $patientToken" "$BaseUrl/api/v1/patient/prescriptions/$rxId/items/$itemId/matches"
+    Save-SanitizedExample -FileName "matches-response.json" -Data $rawMatches
+
+    # 8. create listing
+    Save-SanitizedExample -FileName "create-listing-request.json" -Data $listingBody
+    Save-SanitizedExample -FileName "create-listing-response.json" -Data $listing
+
+    # 9. create claim
+    Save-SanitizedExample -FileName "create-claim-request.json" -Data $claimBody
+    Save-SanitizedExample -FileName "create-claim-response.json" -Data $claim
+
+    # 10. admin approve claim
+    Save-SanitizedExample -FileName "admin-approve-claim-request.json" -Data @{}
+    Save-SanitizedExample -FileName "admin-approve-claim-response.json" -Data $appClaim
+
+    # 11. arrange handover
+    Save-SanitizedExample -FileName "arrange-handover-request.json" -Data $arrangeBody
+    Save-SanitizedExample -FileName "arrange-handover-response.json" -Data $arrangedClaim
+
+    # 12. confirm handover
+    Save-SanitizedExample -FileName "confirm-handover-request.json" -Data @{}
+    Save-SanitizedExample -FileName "confirm-handover-response.json" -Data $donorConfirm
+
+    # 13. notifications list
+    $rawNotifs = curl.exe -s -H "Authorization: Bearer $patientToken" "$BaseUrl/api/v1/notifications"
+    Save-SanitizedExample -FileName "notifications-list-response.json" -Data $rawNotifs
+
+    # 14. Error responses (400, 403, 409, 429) triggered against the live running stack
+    # 400 Bad Request
+    $raw400 = (curl.exe -s -i -H "Content-Type: application/json" -d "{}" "$BaseUrl/api/v1/auth/register" | Out-String)
+    $json400 = ($raw400 -split "\r?\n\r?\n", 2)[1]
+    Save-SanitizedExample -FileName "error-400.json" -Data $json400
+
+    # 403 Forbidden
+    $raw403 = (curl.exe -s -i -H "Authorization: Bearer $patientToken" "$BaseUrl/api/v1/doctor/confirmations" | Out-String)
+    $json403 = ($raw403 -split "\r?\n\r?\n", 2)[1]
+    Save-SanitizedExample -FileName "error-403.json" -Data $json403
+
+    # 409 Conflict
+    $dupBody = @{
+        email = $patientEmail
+        password = $DemoPassword
+        fullName = "Duplicate Patient"
+        role = "PATIENT"
+        nicNumber = "199099999999"
+        district = "Colombo"
+        latitude = 6.9
+        longitude = 79.8
+    } | ConvertTo-Json -Compress
+    $raw409 = ($dupBody | curl.exe -s -i -H "Content-Type: application/json" -d "@-" "$BaseUrl/api/v1/auth/register" | Out-String)
+    $json409 = ($raw409 -split "\r?\n\r?\n", 2)[1]
+    Save-SanitizedExample -FileName "error-409.json" -Data $json409
+
+    # 429 Too Many Requests
+    Write-Host "  Triggering 429 Too Many Requests against stack..." -ForegroundColor Cyan
+    # Uses a dedicated throwaway non-existent email address, NEVER a demo or admin account.
+    # Because this email does not exist in the database, failed login attempts are not tracked
+    # against any real user record, guaranteeing that running this probe never locks out later logins.
+    $throwawayEmail = "probe_429_${ts}@demo.capsule.test"
+    $probeBody = @{
+        email = $throwawayEmail
+        password = "ThrowawayProbePassword123!"
+    } | ConvertTo-Json -Compress
+    $hit429Json = $null
+    $httpCli = [System.Net.Http.HttpClient]::new()
+    for ($i = 0; $i -lt 1015; $i++) {
+        $c = [System.Net.Http.StringContent]::new($probeBody, [System.Text.Encoding]::UTF8, "application/json")
+        $r = $httpCli.PostAsync("$BaseUrl/api/v1/auth/login", $c).Result
+        if ([int]$r.StatusCode -eq 429) {
+            $hit429Json = $r.Content.ReadAsStringAsync().Result
+            break
+        }
+    }
+    if ($hit429Json) {
+        Save-SanitizedExample -FileName "error-429.json" -Data $hit429Json
+    } else {
+        Write-Error "Failed to trigger 429 Too Many Requests!"
+    }
+
+    Write-Host "`nAll 14 sanitized request/response pairs saved to docs/examples/." -ForegroundColor Green
+}
 
 Write-Host "`n==========================================================" -ForegroundColor Green
 Write-Host " CAPSULE End-to-End Smoke Test Completed Successfully! " -ForegroundColor Green

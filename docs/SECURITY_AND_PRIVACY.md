@@ -93,7 +93,7 @@ A comprehensive STRIDE assessment of Capsule backend boundaries:
 
 ### 5. Denial of Service (DoS)
 - **Threat**: Credential-stuffing attacks exhausting authentication resources, or malicious users exhausting disk space.
-- **Controls**: In-memory sliding-window rate limiting on login, registration, and refresh endpoints (enforcing per-IP and per-account limits). File upload quotas enforce a maximum of 10 uploads per hour and a 50 MB total storage ceiling per user. Request bodies restricted to 10 MB.
+- **Controls**: In-memory fixed-window rate limiting on login, registration, and refresh endpoints (enforcing per-IP and per-account limits within a configurable time window). File upload quotas enforce a maximum of 10 uploads per hour and a 50 MB total storage ceiling per user. Request bodies restricted to 10 MB.
 
 ### 6. Elevation of Privilege
 - **Threat**: Regular users calling administrative verification, catalog mutation, or doctor confirmation APIs.
@@ -118,6 +118,14 @@ A comprehensive STRIDE assessment of Capsule backend boundaries:
 4. **Database-Level Sensitive Column Encryption**:
    - *Current State*: National Identity Card numbers (`nic_number`) are stored as plain text in the PostgreSQL database, protected by application-level authorization and masked from counterparties.
    - *Production Roadmap*: Introduce AES-256 column-level encryption or deterministic HMAC blind indexing for NIC lookups.
+
+5. **Bounded In-Memory Rate Limiter Key Cardinality**:
+   - *Current State*: The fixed-window rate limiter uses a size-bounded Caffeine cache configured for a default maximum of 10,000 keys (`capsule.rate-limit.max-cache-size: 10000`). When flooded with a large number of distinct source IPs or email addresses exceeding 10,000 concurrent entries within the window, least-recently-used keys are evicted, resetting their counters and allowing those keys to exceed their intended limit until a new window begins.
+   - *Production Roadmap*: Replace with a Redis-backed distributed counter that retains all keys for the full window duration regardless of cardinality.
+
+6. **Dev-Profile Admin Password Must Be Changed Before Any Shared Deployment**:
+   - *Current State*: The dev profile (`application-dev.yml`) uses a default admin password via `${ADMIN_PASSWORD:AdminDemoPass123!}`. Any shared or internet-accessible deployment that does not override `ADMIN_PASSWORD` via an environment variable will use this default.
+   - *Mitigation*: The production profile validator (`ProductionProfileValidator`) rejects any admin password that is blank, shorter than 12 characters, or matches a known placeholder. The dev profile must never be used in a shared environment without overriding `ADMIN_PASSWORD`.
 
 ---
 

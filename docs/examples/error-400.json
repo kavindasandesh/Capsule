@@ -1,0 +1,1 @@
+{"timestamp":"2026-11-22T12:06:35.929981518Z","status":400,"error":"Bad Request","message":"Validation failed for input data","path":"/api/v1/auth/register","validationErrors":{"password": "<password>","role":"Role is required (PATIENT, DONOR, or DOCTOR)","fullName":"Full name is required","email":"Email is required"}}

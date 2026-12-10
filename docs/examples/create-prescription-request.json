@@ -1,0 +1,16 @@
+{
+    "fileIds":  [
+                    "71ccfec6-f802-4fd1-8c27-c037009e5d76"
+                ],
+    "items":  [
+                  {
+                      "strengthValue":  100,
+                      "strengthUnit":  "mg",
+                      "quantityUnit":  "TABLET",
+                      "quantity":  30,
+                      "dosageForm":  "TABLET",
+                      "catalogId":  "4469851a-b463-4fe0-826a-33bcf105c14f"
+                  }
+              ],
+    "issuedDate":  "2026-11-22"
+}

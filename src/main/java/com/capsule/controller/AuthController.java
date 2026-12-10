@@ -3,6 +3,8 @@ package com.capsule.controller;
 import com.capsule.dto.*;
 import com.capsule.service.AuthService;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -26,8 +28,10 @@ public class AuthController {
     @Operation(summary = "Register user", description = "Self-register as PATIENT, DONOR (INDIVIDUAL or PHARMACY), or DOCTOR")
     @ApiResponses({
             @ApiResponse(responseCode = "201", description = "User successfully registered"),
-            @ApiResponse(responseCode = "400", description = "Validation error or invalid role request"),
-            @ApiResponse(responseCode = "409", description = "Email or NIC already registered")
+            @ApiResponse(responseCode = "400", description = "Validation error or invalid role request",
+                    content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+            @ApiResponse(responseCode = "409", description = "Email or NIC already registered",
+                    content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
     })
     public ResponseEntity<UserResponse> register(@Valid @RequestBody RegisterRequest request) {
         UserResponse response = authService.register(request);

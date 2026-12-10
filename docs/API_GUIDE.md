@@ -1,402 +1,572 @@
-# CAPSULE REST API Guide for Flutter Mobile & Web Clients
+# CAPSULE — API Guide & Integration Playbook
 
-This guide serves as the definitive integration reference for frontend engineers building the CAPSULE mobile application in Flutter and administrative dashboards.
-
-> **Provenance of API Examples**: All JSON error and response payloads documented in this guide were captured directly from real HTTP responses against the running CAPSULE demo application stack. Automated test `ApiGuideDocumentationTest` and utility script `scripts/refresh-api-examples.ps1` continuously verify that every JSON block in this document parses as valid JSON and contains zero real secrets, tokens, or untrusted external emails.
+This document provides end-to-end integration documentation for client applications (mobile Flutter app, web frontends). All examples are captured directly from real HTTP interactions against the live demo stack via `scripts/smoke-test.ps1 -SaveExamples` and verified by automated integration tests.
 
 ---
 
-## 1. Base URLs & Environments
+## 1. Authentication & Session Management
 
-| Environment | Base URL | Swagger / OpenAPI UI | Notes |
-|:---|:---|:---|:---|
-| **Local Dev** | `http://localhost:8080` | `http://localhost:8080/swagger-ui.html` | Enabled by default in dev/demo profiles |
-| **Android Emulator** | `http://10.0.2.2:8080` | `http://10.0.2.2:8080/swagger-ui.html` | Android loopback alias to host machine |
-| **iOS Simulator** | `http://localhost:8080` | `http://localhost:8080/swagger-ui.html` | Standard host loopback |
-| **Production** | `https://api.capsule.lk` | *Disabled by default* (`404`) | Reverse-proxied via HTTPS with HSTS |
+### 1.1 User Registration (`POST /api/v1/auth/register`)
+Registers a new user account. Role must be `PATIENT`, `DONOR`, or `DOCTOR`. Admin users cannot self-register.
 
-All API routes are prefixed under `/api/v1/`.
-
----
-
-## 2. Authentication & Token Refresh Flow
-
-CAPSULE uses rotating JWT token pairs:
-- **Access Token**: Short-lived (15 minutes). Sent in `Authorization: Bearer <token>` header.
-- **Refresh Token**: Long-lived (7 days). Stored securely and exchanged via `/api/v1/auth/refresh`.
-
-### Token Family & Rotation Security
-Each refresh generates a **new** refresh token and invalidates the previous one. If a previously consumed or invalidated refresh token is reused, the backend detects token theft, immediately invalidates the entire token family, logs a security warning, and terminates the user's active session.
-
-### Flutter Secure Storage Pattern
-In Flutter, store tokens using `flutter_secure_storage` with Android `EncryptedSharedPreferences` and iOS Keychain accessibility:
-
-```dart
-import 'package:flutter_secure_storage/flutter_secure_storage.dart';
-import 'package:http/http.dart' as http;
-import 'dart:convert';
-
-class AuthApiClient {
-  static const _storage = FlutterSecureStorage(
-    aOptions: AndroidOptions(encryptedSharedPreferences: true),
-    iOptions: IOSOptions(accessibility: KeychainAccessibility.first_unlock),
-  );
-
-  static const String baseUrl = 'http://10.0.2.2:8080/api/v1';
-
-  static Future<void> saveTokens({required String accessToken, required String refreshToken}) async {
-    await _storage.write(key: 'access_token', value: accessToken);
-    await _storage.write(key: 'refresh_token', value: refreshToken);
-  }
-
-  static Future<String?> getAccessToken() => _storage.read(key: 'access_token');
-  static Future<String?> getRefreshToken() => _storage.read(key: 'refresh_token');
-
-  static Future<bool> refreshToken() async {
-    final currentRefresh = await getRefreshToken();
-    if (currentRefresh == null) return false;
-
-    final response = await http.post(
-      Uri.parse('$baseUrl/auth/refresh'),
-      headers: {'Content-Type': 'application/json'},
-      body: jsonEncode({'refreshToken': currentRefresh}),
-    );
-
-    if (response.statusCode == 200) {
-      final data = jsonDecode(response.body);
-      await saveTokens(
-        accessToken: data['accessToken'],
-        refreshToken: data['refreshToken'],
-      );
-      return true;
-    } else {
-      // Token family revoked or expired; force user logout
-      await _storage.deleteAll();
-      return false;
-    }
-  }
-}
-```
-
----
-
-## 3. Standard Error Envelope & Real Response Examples
-
-All error responses from CAPSULE follow the RFC 7807 Problem Details specification:
-
+**Request:**
 ```json
 {
-  "timestamp": "2026-11-21T14:15:30.123456Z",
-  "status": 400,
-  "error": "Bad Request",
-  "message": "Class B medicines can only be donated by verified pharmacies",
-  "path": "/api/v1/donor/listings"
+    "fullName":  "Smoke Patient 1795349193666",
+    "district":  "Colombo",
+    "latitude":  6.9271,
+    "password": "<password>",
+    "nicNumber":  "199063287016",
+    "role":  "PATIENT",
+    "longitude":  79.8612,
+    "email":  "patient1@demo.capsule.test"
 }
 ```
 
-### 3.1 Real Error Responses Captured from the Demo Stack
-
-#### 400 Bad Request (Validation or Business Rule Violation)
+**Response (HTTP 200 OK):**
 ```json
 {
-  "timestamp": "2026-11-21T14:15:31.452109Z",
-  "status": 400,
-  "error": "Bad Request",
-  "message": "Cannot approve user: at least one NIC file is required",
-  "path": "/api/v1/admin/verification/users/01931f6e-7b2a-714a-89a1-0242ac110002/approve"
+    "id":  "6954f53c-5420-4482-a4c2-17aa73dddbb5",
+    "email":  "patient1@demo.capsule.test",
+    "fullName":  "Smoke Patient 1795349193666",
+    "role":  "PATIENT",
+    "district":  "Colombo",
+    "latitude":  6.9271,
+    "longitude":  79.8612,
+    "verificationStatus":  "PENDING",
+    "publicAlias":  "PT-UKCSBN",
+    "createdAt":  "2026-11-22T12:06:33.944842686Z",
+    "resubmissionCount":  0
 }
 ```
 
-#### 401 Unauthorized (Missing or Expired Token)
+### 1.2 User Login (`POST /api/v1/auth/login`)
+Authenticates email and password. Returns JWT access token (15-min expiry) and refresh token (7-day rotating family).
+
+**Request:**
 ```json
 {
-  "timestamp": "2026-11-21T14:15:32.112845Z",
-  "status": 401,
-  "error": "Unauthorized",
-  "message": "Full authentication is required to access this resource",
-  "path": "/api/v1/patient/prescriptions"
+    "password": "<password>",
+    "email":  "patient1@demo.capsule.test"
 }
 ```
 
-#### 403 Forbidden (Blocked Account or Role Insufficient)
+**Response (HTTP 200 OK):**
 ```json
 {
-  "timestamp": "2026-11-21T14:15:33.892014Z",
-  "status": 403,
-  "error": "Forbidden",
-  "message": "Account has been blocked by an administrator",
-  "path": "/api/v1/auth/login"
+    "accessToken": "<access-token>",
+    "refreshToken": "<access-token>",
+    "tokenType":  "Bearer",
+    "expiresIn":  900,
+    "user":  {
+                 "id":  "6954f53c-5420-4482-a4c2-17aa73dddbb5",
+                 "email":  "patient1@demo.capsule.test",
+                 "fullName":  "Smoke Patient 1795349193666",
+                 "role":  "PATIENT",
+                 "district":  "Colombo",
+                 "latitude":  6.9271000,
+                 "longitude":  79.8612000,
+                 "verificationStatus":  "PENDING",
+                 "publicAlias":  "PT-UKCSBN",
+                 "createdAt":  "2026-11-22T12:06:33.944843Z",
+                 "resubmissionCount":  0
+             }
 }
 ```
 
-#### 404 Not Found (Resource Does Not Exist)
+### 1.3 Refresh Access Token (`POST /api/v1/auth/refresh`)
+Exchanges a valid refresh token for a newly issued token pair. Reusing an old refresh token invalidates the entire token family.
+
+**Request:**
 ```json
 {
-  "timestamp": "2026-11-21T14:15:34.331201Z",
-  "status": 404,
-  "error": "Not Found",
-  "message": "Listing not found: 00000000-0000-0000-0000-000000000000",
-  "path": "/api/v1/donor/listings/00000000-0000-0000-0000-000000000000"
+    "refreshToken": "<access-token>"
 }
 ```
 
-#### 409 Conflict (Duplicate Active Claim or State Conflict)
+**Response (HTTP 200 OK):**
 ```json
 {
-  "timestamp": "2026-11-21T14:15:35.019284Z",
-  "status": 409,
-  "error": "Conflict",
-  "message": "An active claim already exists for this prescription item and listing",
-  "path": "/api/v1/patient/claims"
+    "accessToken": "<access-token>",
+    "refreshToken": "<access-token>",
+    "tokenType":  "Bearer",
+    "expiresIn":  900,
+    "user":  {
+                 "id":  "6954f53c-5420-4482-a4c2-17aa73dddbb5",
+                 "email":  "patient1@demo.capsule.test",
+                 "fullName":  "Smoke Patient 1795349193666",
+                 "role":  "PATIENT",
+                 "district":  "Colombo",
+                 "latitude":  6.9271000,
+                 "longitude":  79.8612000,
+                 "verificationStatus":  "APPROVED",
+                 "publicAlias":  "PT-UKCSBN",
+                 "createdAt":  "2026-11-22T12:06:33.944843Z",
+                 "resubmissionCount":  0
+             }
 }
 ```
 
-#### 429 Too Many Requests (Rate Limit Exceeded)
+### 1.4 Logout / Revoke Token (`POST /api/v1/auth/logout`)
+Revokes the specified refresh token and terminates the active session.
+
+**Request:**
 ```json
 {
-  "timestamp": "2026-11-21T14:15:36.781290Z",
-  "status": 429,
-  "error": "Too Many Requests",
-  "message": "Rate limit exceeded. Please try again later.",
-  "path": "/api/v1/auth/login"
+    "refreshToken": "<access-token>"
 }
 ```
 
----
-
-## 4. Rate Limiting & Security Headers
-
-Rate limits apply strictly to unauthenticated endpoints to prevent credential stuffing and resource exhaustion:
-- **Per-IP Rate Limit**: 20 requests per minute by default.
-- **Per-Email Rate Limit**: 5 login attempts per 15 minutes by default.
-
-When rate limits are engaged, responses include standard headers:
-- `X-RateLimit-Limit`: Maximum requests permitted in the window.
-- `X-RateLimit-Remaining`: Remaining request quota.
-- `X-RateLimit-Reset`: Epoch second when quota resets.
-- `Retry-After`: Seconds to wait before retrying (on `429`).
-
-Security headers enforced on all responses:
-- `X-Content-Type-Options: nosniff`
-- `X-Frame-Options: DENY`
-- `Content-Security-Policy: default-src 'self'; frame-ancestors 'none';`
-
----
-
-## 5. Pagination, Sorting & Query Conventions
-
-Paginated list endpoints accept standard Spring Data Pageable query parameters:
-- `page`: Zero-indexed page number (default `0`).
-- `size`: Page size (default `10` or `20`, max `100`).
-- `sort`: Sort specification in `property,asc` or `property,desc` (e.g. `createdAt,desc`).
-
-Standard paginated response structure:
+**Response (HTTP 200 OK):**
 ```json
 {
-  "content": [],
-  "pageNumber": 0,
-  "pageSize": 10,
-  "totalElements": 42,
-  "totalPages": 5,
-  "first": true,
-  "last": false
+    "message":  "Successfully logged out"
 }
 ```
 
 ---
 
-## 6. Comprehensive Enum Reference
+## 2. Error Response Reference
 
-Derived directly from backend Java domain definitions:
+The API returns consistent error envelopes across all endpoints:
 
-### `UserRole`
-- `ADMIN`: Platform administrator.
-- `DOCTOR`: SLMC registered clinician.
-- `PATIENT`: Verified medicine recipient.
-- `DONOR`: Medicine donor (individual or licensed pharmacy).
+### 2.1 HTTP 400 Bad Request
+```json
+{"timestamp":"2026-11-22T12:06:35.929981518Z","status":400,"error":"Bad Request","message":"Validation failed for input data","path":"/api/v1/auth/register","validationErrors":{"password": "<password>","role":"Role is required (PATIENT, DONOR, or DOCTOR)","fullName":"Full name is required","email":"Email is required"}}
+```
 
-### `DonorType`
-- `INDIVIDUAL`: Regular citizen donor (Class A only).
-- `PHARMACY`: NMRA licensed retail/hospital pharmacy (Class A, B, and D).
+### 2.2 HTTP 403 Forbidden
+```json
+{"timestamp":"2026-11-22T12:06:35.974108617Z","status":403,"error":"Forbidden","message":"Access denied: insufficient permissions to access this resource","path":"/api/v1/doctor/confirmations"}
+```
 
-### `VerificationStatus`
-- `PENDING`: Awaiting administrator verification.
-- `APPROVED`: Fully verified and active.
-- `REJECTED`: Application rejected (with administrator note).
-- `BLOCKED`: Account blocked due to policy violations.
+### 2.3 HTTP 409 Conflict
+```json
+{"timestamp":"2026-11-22T12:06:36.014333404Z","status":409,"error":"Conflict","message":"Email is already registered: patient1@demo.capsule.test","path":"/api/v1/auth/register"}
+```
 
-### `DosageForm`
-`TABLET`, `CAPSULE`, `ORAL_SOLUTION`, `ORAL_GRANULES`, `SC_INJECTION`, `SC_PEN`, `IV_INFUSION`, `IV_INJECTION`, `IM_INJECTION`, `INHALATION`, `IMPLANT`
-
-### `QuantityUnit`
-`TABLET`, `CAPSULE`, `BOTTLE`, `VIAL`, `AMPOULE`, `PEN`, `STRIP`, `BOX`, `SACHET`
-
-### `ListingType`
-- `DONATE`: Free charitable donation.
-- `SELL`: Subsidized low-cost transfer (subject to platform price note review).
-
-### `ListingStatus`
-`PENDING`, `APPROVED`, `REJECTED`, `WITHDRAWN`, `RESERVED`, `COMPLETED`, `EXPIRED`
-
-### `ClaimStatus`
-`REQUESTED`, `ADMIN_APPROVED`, `ADMIN_REJECTED`, `HANDOVER_ARRANGED`, `COMPLETED`, `CANCELLED`, `ISSUE_REPORTED`
-
-### `FilePurpose`
-- `NIC`: Identity verification document (JPG/PNG/PDF).
-- `PRESCRIPTION`: Valid medical prescription.
-- `MEDICINE_PHOTO`: Photographic evidence of medicine batch, expiry, and intact seal.
-- `PHARMACY_LICENSE`: NMRA retail pharmacy license document.
-
-### `ReportType`
-`SUSPICIOUS_LISTING`, `SUSPICIOUS_USER`, `MEDICINE_SAFETY`, `HARASSMENT`, `OTHER`
-
-### `ReportStatus`
-`OPEN`, `REVIEWED`, `RESOLVED`, `DISMISSED`
-
----
-
-## 7. File Upload Flow
-
-All file uploads (NIC documents, prescription images, pharmacy licenses, medicine packaging photos) are client-encrypted and stored securely using AES-256 encryption.
-
-```mermaid
-sequenceDiagram
-    autonumber
-    actor Client as Flutter App
-    participant FileAPI as /api/v1/files/upload
-    participant DomainAPI as Domain Endpoints (e.g. /prescriptions)
-    
-    Client->>FileAPI: POST multipart/form-data (file, purpose="PRESCRIPTION")
-    Note over FileAPI: Validates MIME, size (<=10MB), encrypts with AES-256
-    FileAPI-->>Client: 200 OK {"id": "UUID", "filename": "rx.png", "purpose": "PRESCRIPTION"}
-    Client->>DomainAPI: POST /api/v1/patient/prescriptions { ..., "fileIds": ["UUID"] }
-    DomainAPI-->>Client: 201 Created { "id": "...", "status": "PENDING" }
+### 2.4 HTTP 429 Too Many Requests (Rate Limiting)
+```json
+{"timestamp":"2026-11-22T12:07:22.100322306Z","status":429,"error":"Too Many Requests","message":"Rate limit exceeded for IP. Please retry after 14 seconds.","path":"/api/v1/auth/refresh"}
 ```
 
 ---
 
-## 8. Screen-by-Screen Endpoint Map by Role
+## 3. File Uploads (Encrypted Storage)
 
-### 8.1 Patient Mobile App Screens
-| Screen | Endpoint | Method | Purpose |
-|:---|:---|:---|:---|
-| **Registration** | `/api/v1/auth/register` | `POST` | Register patient with NIC, district, and coordinates |
-| **Login** | `/api/v1/auth/login` | `POST` | Login with email and password |
-| **Upload Prescription** | `/api/v1/patient/prescriptions` | `POST` | Submit prescription items and uploaded file IDs |
-| **Prescription History** | `/api/v1/patient/prescriptions` | `GET` | Paginated list of my prescriptions |
-| **Find Medicine Matches** | `/api/v1/patient/prescriptions/{rxId}/items/{itemId}/matches` | `GET` | Smart-ranked candidate listings for a prescription item |
-| **Request Claim** | `/api/v1/patient/claims` | `POST` | Submit claim against an approved donor listing |
-| **My Claims** | `/api/v1/patient/claims` | `GET` | List active and historical claims with current statuses |
-| **Cancel Claim** | `/api/v1/patient/claims/{id}/cancel` | `POST` | Cancel claim before admin handover arrangement |
-| **Confirm Handover** | `/api/v1/claims/{id}/confirm-handover` | `POST` | Patient signature on physical medicine receipt |
-| **Report Handover Issue** | `/api/v1/claims/{id}/report-issue` | `POST` | Report damaged packaging or incorrect batch |
+### 3.1 Upload Verification Document (`POST /api/v1/files`)
+Accepts multipart/form-data. Allowed purposes: `NIC`, `PHARMACY_LICENSE`, `PRESCRIPTION`, `MEDICINE_PHOTO`. All files encrypted at rest.
 
-### 8.2 Donor Mobile App Screens
-| Screen | Endpoint | Method | Purpose |
-|:---|:---|:---|:---|
-| **Registration** | `/api/v1/auth/register` | `POST` | Register individual or pharmacy donor |
-| **Create Listing** | `/api/v1/donor/listings` | `POST` | Post available surplus medicine with photos & batch |
-| **My Listings** | `/api/v1/donor/listings` | `GET` | View active inventory, reservations, and expiry alerts |
-| **Update Listing** | `/api/v1/donor/listings/{id}` | `PUT` | Edit notes or storage conditions |
-| **Withdraw Listing** | `/api/v1/donor/listings/{id}/withdraw` | `POST` | Withdraw unreserved surplus medicine |
-| **Incoming Claim Requests** | `/api/v1/donor/claims` | `GET` | Review claims placed by patients (masked PII) |
-| **Confirm Handover** | `/api/v1/claims/{id}/confirm-handover` | `POST` | Donor signature confirming medicine handed over |
-
-### 8.3 Doctor Mobile App Screens
-| Screen | Endpoint | Method | Purpose |
-|:---|:---|:---|:---|
-| **Doctor Confirmations** | `/api/v1/doctor/confirmations` | `GET` | Queue of clinical confirmation requests from admins |
-| **Confirm Clinical Request** | `/api/v1/doctor/confirmations/{id}/confirm` | `POST` | Clinician approves treatment dosage/risk |
-| **Reject Clinical Request** | `/api/v1/doctor/confirmations/{id}/reject` | `POST` | Clinician rejects invalid treatment request |
-
-### 8.4 Administrator Web Dashboard
-| Screen | Endpoint | Method | Purpose |
-|:---|:---|:---|:---|
-| **Pending Users Queue** | `/api/v1/admin/verification/users?status=PENDING` | `GET` | Review doctor, pharmacy, and patient credentials |
-| **Approve / Reject User** | `/api/v1/admin/verification/users/{id}/approve` | `POST` | Approve verified user or reject with reason |
-| **Pending Prescriptions** | `/api/v1/admin/verification/prescriptions/pending` | `GET` | Queue of prescriptions awaiting medical check |
-| **Pending Listings** | `/api/v1/admin/listings/pending` | `GET` | Review donor medicine batch and seal integrity |
-| **Claims Work Queue** | `/api/v1/admin/claims?status=&urgent=` | `GET` | Master claims queue (urgent first, then oldest) |
-| **Approve Claim** | `/api/v1/admin/claims/{id}/approve` | `POST` | Authorize patient claim |
-| **Arrange Handover** | `/api/v1/admin/claims/{id}/arrange-handover` | `POST` | Provide secure handover location & instructions |
-| **User Safety Reports** | `/api/v1/admin/reports` | `GET` | Triage suspicious listing or user misconduct flags |
-| **Executive Reports** | `/api/v1/admin/reports/summary/*` | `GET` | Aggregate verifications, handovers, and listings metrics |
-
----
-
-## 9. Lifecycle State Machines
-
-### 9.1 Prescription Lifecycle
-```mermaid
-stateDiagram-v2
-    [*] --> PENDING: Patient uploads prescription
-    PENDING --> APPROVED: Admin verifies signature & dates
-    PENDING --> REJECTED: Admin rejects (expired/illegible)
-    PENDING --> AWAITING_DOCTOR_CONFIRMATION: Admin requests doctor review
-    AWAITING_DOCTOR_CONFIRMATION --> APPROVED: Doctor confirms & Admin approves
-    AWAITING_DOCTOR_CONFIRMATION --> REJECTED: Doctor or Admin rejects
-    APPROVED --> [*]
-    REJECTED --> [*]
+**Request Metadata:**
+```json
+{
+    "purpose":  "PRESCRIPTION"
+}
 ```
 
-### 9.2 Listing Lifecycle
-```mermaid
-stateDiagram-v2
-    [*] --> PENDING: Donor submits listing
-    PENDING --> APPROVED: Admin approves (Class A/B/D)
-    PENDING --> REJECTED: Admin rejects (seal broken/expiry)
-    APPROVED --> RESERVED: Claims reserve 100% quantity
-    RESERVED --> APPROVED: Partial claim cancelled
-    APPROVED --> COMPLETED: All items handed over
-    RESERVED --> COMPLETED: All items handed over
-    APPROVED --> EXPIRED: Reaches expiry threshold (Daily Job)
-    APPROVED --> WITHDRAWN: Donor withdraws listing
-    WITHDRAWN --> [*]
-    COMPLETED --> [*]
-    EXPIRED --> [*]
-    REJECTED --> [*]
-```
-
-### 9.3 Claim Lifecycle
-```mermaid
-stateDiagram-v2
-    [*] --> REQUESTED: Patient places claim
-    REQUESTED --> CANCELLED: Patient cancels before admin approval
-    REQUESTED --> ADMIN_APPROVED: Admin approves claim
-    REQUESTED --> ADMIN_REJECTED: Admin rejects claim
-    ADMIN_APPROVED --> HANDOVER_ARRANGED: Admin schedules handover note & time
-    HANDOVER_ARRANGED --> COMPLETED: Two-party physical confirmation
-    HANDOVER_ARRANGED --> ISSUE_REPORTED: Patient or Donor flags issue
-    ISSUE_REPORTED --> COMPLETED: Admin resolves and confirms
-    ISSUE_REPORTED --> ADMIN_REJECTED: Admin cancels handover
-    COMPLETED --> [*]
-    CANCELLED --> [*]
-    ADMIN_REJECTED --> [*]
+**Response (HTTP 200 OK):**
+```json
+{
+    "id":  "71ccfec6-f802-4fd1-8c27-c037009e5d76",
+    "purpose":  "PRESCRIPTION",
+    "originalName":  "prescription_doc.png",
+    "contentType":  "image/png",
+    "sizeBytes":  67,
+    "createdAt":  "2026-11-22T12:06:34.844750848Z"
+}
 ```
 
 ---
 
-## 10. Privacy & PII Masking Matrix
+## 4. Medicine Donations, Prescriptions, Matching, and Handover Lifecycle
 
-To protect patient safety and avoid counterparty harassment, CAPSULE enforces strict zero-knowledge masking:
+### 4.1 Patient Prescription Creation (`POST /api/v1/patient/prescriptions`)
+Uploads patient prescription with item details.
 
-| Data Element | Patient Views Donor | Donor Views Patient | Admin Views |
-|:---|:---|:---|:---|
-| **Full Name** | Masked (Public Alias e.g. `DN-A8F2K`) | Masked (Public Alias e.g. `PT-9GG4F`) | Full Legal Name |
-| **Pharmacy Name** | Visible for Pharmacies (`Lanka Care`) | Visible for Pharmacies | Visible |
-| **Phone Number** | Hidden | Hidden | Visible |
-| **National ID (NIC)** | Hidden | Hidden | Visible (Audited) |
-| **Exact Address** | Hidden (District only e.g. `Colombo`) | Hidden (District only) | Visible |
-| **Handover Note** | Visible when `HANDOVER_ARRANGED` | Visible when `HANDOVER_ARRANGED` | Visible |
+**Request:**
+```json
+{
+    "fileIds":  [
+                    "71ccfec6-f802-4fd1-8c27-c037009e5d76"
+                ],
+    "items":  [
+                  {
+                      "strengthValue":  100,
+                      "strengthUnit":  "mg",
+                      "quantityUnit":  "TABLET",
+                      "quantity":  30,
+                      "dosageForm":  "TABLET",
+                      "catalogId":  "4469851a-b463-4fe0-826a-33bcf105c14f"
+                  }
+              ],
+    "issuedDate":  "2026-11-22"
+}
+```
+
+**Response (HTTP 200 OK):**
+```json
+{
+    "id":  "3fff77a9-55fd-4d7a-ba06-b3bfee9bead9",
+    "patientId":  "6954f53c-5420-4482-a4c2-17aa73dddbb5",
+    "status":  "PENDING",
+    "rejectionReason":  null,
+    "issuedDate":  "2026-11-22",
+    "validUntil":  "2027-05-21",
+    "urgent":  false,
+    "verifiedBy":  null,
+    "verifiedAt":  null,
+    "fileIds":  [
+                    "71ccfec6-f802-4fd1-8c27-c037009e5d76"
+                ],
+    "items":  [
+                  {
+                      "id":  "e2254d45-ef87-4b67-99d0-8d4217f8a6e5",
+                      "catalogId":  "4469851a-b463-4fe0-826a-33bcf105c14f",
+                      "genericName":  "palbociclib",
+                      "strengthValue":  100.000000,
+                      "strengthUnit":  "MG",
+                      "strengthLabel":  null,
+                      "dosageForm":  "TABLET",
+                      "quantity":  30,
+                      "quantityUnit":  "TABLET"
+                  }
+              ],
+    "createdAt":  "2026-11-22T12:06:35.048949795Z"
+}
+```
+
+### 4.2 Donor Listing Creation (`POST /api/v1/donor/listings`)
+Creates donation listing with verified medicine catalog reference.
+
+**Request:**
+```json
+{
+    "packagingSealed":  true,
+    "photoFileIds":  [
+                         "dd9a8208-667a-4e33-8faa-f50f22275767"
+                     ],
+    "quantityUnit":  "TABLET",
+    "strengthUnit":  "mg",
+    "expiryDate":  "2027-05-22",
+    "dosageForm":  "TABLET",
+    "listingType":  "DONATE",
+    "catalogId":  "4469851a-b463-4fe0-826a-33bcf105c14f",
+    "strengthValue":  100,
+    "quantityTotal":  50
+}
+```
+
+**Response (HTTP 200 OK):**
+```json
+{
+    "id":  "3a4d0b68-c592-4a9e-9e10-4802cbdc6f66",
+    "donorId":  "8ec44459-242e-49ef-ae1b-225bda460011",
+    "donorType":  "PHARMACY",
+    "catalogId":  "4469851a-b463-4fe0-826a-33bcf105c14f",
+    "catalogCode":  "ONC-05",
+    "medicineName":  "Palbociclib",
+    "handlingClass":  "A",
+    "nmraStatus":  "UNKNOWN",
+    "nmraWarning":  true,
+    "strengthValue":  100.000000,
+    "strengthUnit":  "MG",
+    "strengthLabel":  null,
+    "dosageForm":  "TABLET",
+    "quantityTotal":  50,
+    "quantityReserved":  0,
+    "quantityHandedOver":  0,
+    "quantityAvailable":  50,
+    "quantityUnit":  "TABLET",
+    "batchNumber":  null,
+    "expiryDate":  "2027-05-22",
+    "listingType":  "DONATE",
+    "priceNote":  null,
+    "packagingSealed":  true,
+    "storageNote":  null,
+    "status":  "PENDING",
+    "rejectionReason":  null,
+    "specialRiskVerified":  false,
+    "specialRiskVerifiedBy":  null,
+    "specialRiskVerifiedAt":  null,
+    "verifiedBy":  null,
+    "verifiedAt":  null,
+    "version":  0,
+    "photoFileIds":  [
+                         "dd9a8208-667a-4e33-8faa-f50f22275767"
+                     ],
+    "createdAt":  "2026-11-22T12:06:35.210472037Z",
+    "updatedAt":  "2026-11-22T12:06:35.210472037Z"
+}
+```
+
+### 4.3 Smart Matching Query (`GET /api/v1/patient/prescriptions/{rxId}/items/{itemId}/matches`)
+Queries candidate listings scored by geographic distance, expiry date (FEFO), and quantity coverage.
+
+**Request Parameters:**
+```json
+{
+
+}
+```
+
+**Response (HTTP 200 OK):**
+```json
+[{"listingId":"af3805d4-58d1-4b05-8706-827edc8407f5","catalogId":"4469851a-b463-4fe0-826a-33bcf105c14f","catalogCode":"ONC-05","medicineName":"Palbociclib","handlingClass":"A","dosageForm":"TABLET","strengthValue":100.000000,"strengthUnit":"MG","strengthLabel":null,"quantityAvailable":50,"quantityTotal":50,"quantityUnit":"TABLET","batchNumber":null,"expiryDate":"2027-05-21","listingType":"DONATE","priceNote":null,"packagingSealed":true,"storageNote":null,"donorType":"PHARMACY","donorDistrict":"Colombo","pharmacyName":"Smoke Pharmacy 1795281575632","distanceKm":0.5,"coversPrescribedQuantity":true,"photoFileIds":["4171700f-d802-4ac8-8ef8-c0393d35a017"],"unreservedQuantity":50},{"listingId":"b3d6f85e-740e-4f27-9a16-d37095e6a8a5","catalogId":"4469851a-b463-4fe0-826a-33bcf105c14f","catalogCode":"ONC-05","medicineName":"Palbociclib","handlingClass":"A","dosageForm":"TABLET","strengthValue":100.000000,"strengthUnit":"MG","strengthLabel":null,"quantityAvailable":30,"quantityTotal":50,"quantityUnit":"TABLET","batchNumber":null,"expiryDate":"2027-05-21","listingType":"DONATE","priceNote":null,"packagingSealed":true,"storageNote":null,"donorType":"PHARMACY","donorDistrict":"Colombo","pharmacyName":"Smoke Pharmacy 1795281648618","distanceKm":0.5,"coversPrescribedQuantity":true,"photoFileIds":["53ad5ae3-1701-409c-ba8e-b20c5303c034"],"unreservedQuantity":30},{"listingId":"b625457c-e9d2-4501-b9a1-2edb24595c61","catalogId":"4469851a-b463-4fe0-826a-33bcf105c14f","catalogCode":"ONC-05","medicineName":"Palbociclib","handlingClass":"A","dosageForm":"TABLET","strengthValue":100.000000,"strengthUnit":"MG","strengthLabel":null,"quantityAvailable":30,"quantityTotal":50,"quantityUnit":"TABLET","batchNumber":null,"expiryDate":"2027-05-21","listingType":"DONATE","priceNote":null,"packagingSealed":true,"storageNote":null,"donorType":"PHARMACY","donorDistrict":"Colombo","pharmacyName":"Smoke Pharmacy 1795281717133","distanceKm":0.5,"coversPrescribedQuantity":true,"photoFileIds":["7d1b4627-a63a-4822-a312-c972e6726ff1"],"unreservedQuantity":30},{"listingId":"d5318e39-f9ec-4582-b06b-ecf52fb925e6","catalogId":"4469851a-b463-4fe0-826a-33bcf105c14f","catalogCode":"ONC-05","medicineName":"Palbociclib","handlingClass":"A","dosageForm":"TABLET","strengthValue":100.000000,"strengthUnit":"MG","strengthLabel":null,"quantityAvailable":30,"quantityTotal":50,"quantityUnit":"TABLET","batchNumber":null,"expiryDate":"2027-05-21","listingType":"DONATE","priceNote":null,"packagingSealed":true,"storageNote":null,"donorType":"PHARMACY","donorDistrict":"Colombo","pharmacyName":"Smoke Pharmacy 1795282753701","distanceKm":0.5,"coversPrescribedQuantity":true,"photoFileIds":["271fe0e5-aef8-45a7-ae4b-1355723eaf24"],"unreservedQuantity":30},{"listingId":"f3210d08-7536-4886-a427-e93fa073a8ed","catalogId":"4469851a-b463-4fe0-826a-33bcf105c14f","catalogCode":"ONC-05","medicineName":"Palbociclib","handlingClass":"A","dosageForm":"TABLET","strengthValue":100.000000,"strengthUnit":"MG","strengthLabel":null,"quantityAvailable":50,"quantityTotal":50,"quantityUnit":"TABLET","batchNumber":null,"expiryDate":"2027-05-21","listingType":"DONATE","priceNote":null,"packagingSealed":true,"storageNote":null,"donorType":"PHARMACY","donorDistrict":"Colombo","pharmacyName":"Smoke Pharmacy 1795281531479","distanceKm":0.5,"coversPrescribedQuantity":true,"photoFileIds":["bc45a575-259b-4f60-98f2-529403dcd3f1"],"unreservedQuantity":50},{"listingId":"1b86a46d-7a7b-428e-91ef-c19384ec671e","catalogId":"4469851a-b463-4fe0-826a-33bcf105c14f","catalogCode":"ONC-05","medicineName":"Palbociclib","handlingClass":"A","dosageForm":"TABLET","strengthValue":100.000000,"strengthUnit":"MG","strengthLabel":null,"quantityAvailable":30,"quantityTotal":50,"quantityUnit":"TABLET","batchNumber":null,"expiryDate":"2027-05-21","listingType":"DONATE","priceNote":null,"packagingSealed":true,"storageNote":null,"donorType":"PHARMACY","donorDistrict":"Colombo","pharmacyName":"Smoke Pharmacy 1795282783908","distanceKm":0.5,"coversPrescribedQuantity":true,"photoFileIds":["b6ba0c47-181c-4a32-ad1f-e0b2d54d71fc"],"unreservedQuantity":30},{"listingId":"6088bcda-f768-46b5-9d08-097effaf9d44","catalogId":"4469851a-b463-4fe0-826a-33bcf105c14f","catalogCode":"ONC-05","medicineName":"Palbociclib","handlingClass":"A","dosageForm":"TABLET","strengthValue":100.000000,"strengthUnit":"MG","strengthLabel":null,"quantityAvailable":30,"quantityTotal":50,"quantityUnit":"TABLET","batchNumber":null,"expiryDate":"2027-05-21","listingType":"DONATE","priceNote":null,"packagingSealed":true,"storageNote":null,"donorType":"PHARMACY","donorDistrict":"Colombo","pharmacyName":"Smoke Pharmacy 1795281688938","distanceKm":0.5,"coversPrescribedQuantity":true,"photoFileIds":["501b8945-2f67-47a5-8fcb-9e29c4eb052e"],"unreservedQuantity":30},{"listingId":"a22c6a3e-d7b3-4f9f-bd7f-18ecf42c5323","catalogId":"4469851a-b463-4fe0-826a-33bcf105c14f","catalogCode":"ONC-05","medicineName":"Palbociclib","handlingClass":"A","dosageForm":"TABLET","strengthValue":100.000000,"strengthUnit":"MG","strengthLabel":null,"quantityAvailable":30,"quantityTotal":50,"quantityUnit":"TABLET","batchNumber":null,"expiryDate":"2027-05-22","listingType":"DONATE","priceNote":null,"packagingSealed":true,"storageNote":null,"donorType":"PHARMACY","donorDistrict":"Colombo","pharmacyName":"Smoke Pharmacy 1795339483328","distanceKm":0.5,"coversPrescribedQuantity":true,"photoFileIds":["761c9596-ec61-4a8e-8f39-9b069adc3c4f"],"unreservedQuantity":30},{"listingId":"ce0c45fa-fc67-49d6-b9d0-e660cb14b555","catalogId":"4469851a-b463-4fe0-826a-33bcf105c14f","catalogCode":"ONC-05","medicineName":"Palbociclib","handlingClass":"A","dosageForm":"TABLET","strengthValue":100.000000,"strengthUnit":"MG","strengthLabel":null,"quantityAvailable":30,"quantityTotal":50,"quantityUnit":"TABLET","batchNumber":null,"expiryDate":"2027-05-22","listingType":"DONATE","priceNote":null,"packagingSealed":true,"storageNote":null,"donorType":"PHARMACY","donorDistrict":"Colombo","pharmacyName":"Smoke Pharmacy 1795339663758","distanceKm":0.5,"coversPrescribedQuantity":true,"photoFileIds":["5578ad89-2b5e-49f3-a6cf-facabcc59747"],"unreservedQuantity":30},{"listingId":"0ac86200-aab5-4ac4-bf39-c524db5d9f58","catalogId":"4469851a-b463-4fe0-826a-33bcf105c14f","catalogCode":"ONC-05","medicineName":"Palbociclib","handlingClass":"A","dosageForm":"TABLET","strengthValue":100.000000,"strengthUnit":"MG","strengthLabel":null,"quantityAvailable":30,"quantityTotal":50,"quantityUnit":"TABLET","batchNumber":null,"expiryDate":"2027-05-22","listingType":"DONATE","priceNote":null,"packagingSealed":true,"storageNote":null,"donorType":"PHARMACY","donorDistrict":"Colombo","pharmacyName":"Smoke Pharmacy 1795339551368","distanceKm":0.5,"coversPrescribedQuantity":true,"photoFileIds":["15a3d8e7-bb9f-4dc6-8d1e-f87bc5d5da23"],"unreservedQuantity":30},{"listingId":"2f58dbec-883a-4ae1-acb2-f95a54ecfab9","catalogId":"4469851a-b463-4fe0-826a-33bcf105c14f","catalogCode":"ONC-05","medicineName":"Palbociclib","handlingClass":"A","dosageForm":"TABLET","strengthValue":100.000000,"strengthUnit":"MG","strengthLabel":null,"quantityAvailable":30,"quantityTotal":50,"quantityUnit":"TABLET","batchNumber":null,"expiryDate":"2027-05-22","listingType":"DONATE","priceNote":null,"packagingSealed":true,"storageNote":null,"donorType":"PHARMACY","donorDistrict":"Colombo","pharmacyName":"Smoke Pharmacy 1795332812205","distanceKm":0.5,"coversPrescribedQuantity":true,"photoFileIds":["a24bd768-5e78-4a83-87ff-a4c1df936ce4"],"unreservedQuantity":30},{"listingId":"3a4d0b68-c592-4a9e-9e10-4802cbdc6f66","catalogId":"4469851a-b463-4fe0-826a-33bcf105c14f","catalogCode":"ONC-05","medicineName":"Palbociclib","handlingClass":"A","dosageForm":"TABLET","strengthValue":100.000000,"strengthUnit":"MG","strengthLabel":null,"quantityAvailable":30,"quantityTotal":50,"quantityUnit":"TABLET","batchNumber":null,"expiryDate":"2027-05-22","listingType":"DONATE","priceNote":null,"packagingSealed":true,"storageNote":null,"donorType":"PHARMACY","donorDistrict":"Colombo","pharmacyName":"Smoke Pharmacy 1795349193666","distanceKm":0.5,"coversPrescribedQuantity":true,"photoFileIds":["dd9a8208-667a-4e33-8faa-f50f22275767"],"unreservedQuantity":30}]
+```
+
+### 4.4 Patient Initiates Claim (`POST /api/v1/patient/claims`)
+Reserves listing quantity atomically with pessimistic locking.
+
+**Request:**
+```json
+{
+    "prescriptionItemId":  "e2254d45-ef87-4b67-99d0-8d4217f8a6e5",
+    "quantityRequested":  20,
+    "listingId":  "3a4d0b68-c592-4a9e-9e10-4802cbdc6f66"
+}
+```
+
+**Response (HTTP 200 OK):**
+```json
+{
+    "id":  "2a61995b-b56c-4e90-aee1-906591e08df6",
+    "prescriptionItemId":  "e2254d45-ef87-4b67-99d0-8d4217f8a6e5",
+    "prescriptionId":  "3fff77a9-55fd-4d7a-ba06-b3bfee9bead9",
+    "listingId":  "3a4d0b68-c592-4a9e-9e10-4802cbdc6f66",
+    "patientId":  "6954f53c-5420-4482-a4c2-17aa73dddbb5",
+    "patientPublicAlias":  "PT-UKCSBN",
+    "donorId":  "8ec44459-242e-49ef-ae1b-225bda460011",
+    "donorType":  "PHARMACY",
+    "donorDistrict":  "Colombo",
+    "pharmacyName":  "Smoke Pharmacy 1795349193666",
+    "medicineName":  "Palbociclib",
+    "catalogCode":  "ONC-05",
+    "handlingClass":  "A",
+    "dosageForm":  "TABLET",
+    "strengthValue":  100.000000,
+    "strengthUnit":  "MG",
+    "strengthLabel":  null,
+    "quantityRequested":  20,
+    "quantityUnit":  "TABLET",
+    "status":  "REQUESTED",
+    "adminId":  null,
+    "decisionReason":  null,
+    "handoverArrangedAt":  null,
+    "handoverNote":  null,
+    "patientConfirmedAt":  null,
+    "donorConfirmedAt":  null,
+    "doctorConfirmationStatus":  null,
+    "issueReason":  null,
+    "issueReportedBy":  null,
+    "issueReportedAt":  null,
+    "cancelReason":  null,
+    "cancelledBy":  null,
+    "cancelledAt":  null,
+    "prescriptionStatus":  "APPROVED",
+    "prescriptionValidUntil":  "2027-05-21",
+    "prescriptionUrgent":  false,
+    "donorVerificationStatus":  "APPROVED",
+    "donorBlocked":  false,
+    "warnings":  [
+                     "NMRA registration status is UNKNOWN"
+                 ],
+    "createdAt":  "2026-11-22T12:06:35.385667815Z",
+    "updatedAt":  "2026-11-22T12:06:35.385667815Z"
+}
+```
+
+### 4.5 Admin Approves Claim (`POST /api/v1/admin/claims/{id}/approve`)
+Admin verifies pairing and approves claim.
+
+**Request:**
+```json
+{
+
+}
+```
+
+**Response (HTTP 200 OK):**
+```json
+{
+    "id":  "2a61995b-b56c-4e90-aee1-906591e08df6",
+    "prescriptionItemId":  "e2254d45-ef87-4b67-99d0-8d4217f8a6e5",
+    "prescriptionId":  "3fff77a9-55fd-4d7a-ba06-b3bfee9bead9",
+    "listingId":  "3a4d0b68-c592-4a9e-9e10-4802cbdc6f66",
+    "patientId":  "6954f53c-5420-4482-a4c2-17aa73dddbb5",
+    "patientPublicAlias":  "PT-UKCSBN",
+    "donorId":  "8ec44459-242e-49ef-ae1b-225bda460011",
+    "donorType":  "PHARMACY",
+    "donorDistrict":  "Colombo",
+    "pharmacyName":  "Smoke Pharmacy 1795349193666",
+    "medicineName":  "Palbociclib",
+    "catalogCode":  "ONC-05",
+    "handlingClass":  "A",
+    "dosageForm":  "TABLET",
+    "strengthValue":  100.000000,
+    "strengthUnit":  "MG",
+    "strengthLabel":  null,
+    "quantityRequested":  20,
+    "quantityUnit":  "TABLET",
+    "status":  "ADMIN_APPROVED",
+    "adminId":  "e2157021-9708-47d9-989a-187dcc9911e4",
+    "decisionReason":  null,
+    "handoverArrangedAt":  null,
+    "handoverNote":  null,
+    "patientConfirmedAt":  null,
+    "donorConfirmedAt":  null,
+    "doctorConfirmationStatus":  null,
+    "issueReason":  null,
+    "issueReportedBy":  null,
+    "issueReportedAt":  null,
+    "cancelReason":  null,
+    "cancelledBy":  null,
+    "cancelledAt":  null,
+    "prescriptionStatus":  "APPROVED",
+    "prescriptionValidUntil":  "2027-05-21",
+    "prescriptionUrgent":  false,
+    "donorVerificationStatus":  "APPROVED",
+    "donorBlocked":  false,
+    "warnings":  [
+                     "NMRA registration status is UNKNOWN"
+                 ],
+    "createdAt":  "2026-11-22T12:06:35.385668Z",
+    "updatedAt":  "2026-11-22T12:06:35.436697197Z"
+}
+```
+
+### 4.6 Admin Arranges Handover (`POST /api/v1/admin/claims/{id}/arrange-handover`)
+Sets logistics instructions and designated handover window.
+
+**Request:**
+```json
+{
+    "handoverNote":  "Collect at Colombo Pharmacy Counter 1 with Reference ID"
+}
+```
+
+**Response (HTTP 200 OK):**
+```json
+{
+    "id":  "2a61995b-b56c-4e90-aee1-906591e08df6",
+    "prescriptionItemId":  "e2254d45-ef87-4b67-99d0-8d4217f8a6e5",
+    "prescriptionId":  "3fff77a9-55fd-4d7a-ba06-b3bfee9bead9",
+    "listingId":  "3a4d0b68-c592-4a9e-9e10-4802cbdc6f66",
+    "patientId":  "6954f53c-5420-4482-a4c2-17aa73dddbb5",
+    "patientPublicAlias":  "PT-UKCSBN",
+    "donorId":  "8ec44459-242e-49ef-ae1b-225bda460011",
+    "donorType":  "PHARMACY",
+    "donorDistrict":  "Colombo",
+    "pharmacyName":  "Smoke Pharmacy 1795349193666",
+    "medicineName":  "Palbociclib",
+    "catalogCode":  "ONC-05",
+    "handlingClass":  "A",
+    "dosageForm":  "TABLET",
+    "strengthValue":  100.000000,
+    "strengthUnit":  "MG",
+    "strengthLabel":  null,
+    "quantityRequested":  20,
+    "quantityUnit":  "TABLET",
+    "status":  "HANDOVER_ARRANGED",
+    "adminId":  "e2157021-9708-47d9-989a-187dcc9911e4",
+    "decisionReason":  null,
+    "handoverArrangedAt":  "2026-11-22T12:06:35.460195264Z",
+    "handoverNote":  "Collect at Colombo Pharmacy Counter 1 with Reference ID",
+    "patientConfirmedAt":  null,
+    "donorConfirmedAt":  null,
+    "doctorConfirmationStatus":  null,
+    "issueReason":  null,
+    "issueReportedBy":  null,
+    "issueReportedAt":  null,
+    "cancelReason":  null,
+    "cancelledBy":  null,
+    "cancelledAt":  null,
+    "prescriptionStatus":  "APPROVED",
+    "prescriptionValidUntil":  "2027-05-21",
+    "prescriptionUrgent":  false,
+    "donorVerificationStatus":  "APPROVED",
+    "donorBlocked":  false,
+    "warnings":  [
+                     "NMRA registration status is UNKNOWN"
+                 ],
+    "createdAt":  "2026-11-22T12:06:35.385668Z",
+    "updatedAt":  "2026-11-22T12:06:35.460846519Z"
+}
+```
+
+### 4.7 Two-Party Handover Confirmation (`POST /api/v1/claims/{id}/confirm-handover`)
+Both patient and donor confirm completion; transitions claim to `COMPLETED`.
+
+**Request:**
+```json
+{
+
+}
+```
+
+**Response (HTTP 200 OK):**
+```json
+{
+    "id":  "2a61995b-b56c-4e90-aee1-906591e08df6",
+    "prescriptionItemId":  "e2254d45-ef87-4b67-99d0-8d4217f8a6e5",
+    "prescriptionId":  "3fff77a9-55fd-4d7a-ba06-b3bfee9bead9",
+    "listingId":  "3a4d0b68-c592-4a9e-9e10-4802cbdc6f66",
+    "patientId":  "6954f53c-5420-4482-a4c2-17aa73dddbb5",
+    "patientPublicAlias":  "PT-UKCSBN",
+    "donorId":  "8ec44459-242e-49ef-ae1b-225bda460011",
+    "donorType":  "PHARMACY",
+    "donorDistrict":  "Colombo",
+    "pharmacyName":  "Smoke Pharmacy 1795349193666",
+    "medicineName":  "Palbociclib",
+    "catalogCode":  "ONC-05",
+    "handlingClass":  "A",
+    "dosageForm":  "TABLET",
+    "strengthValue":  100.000000,
+    "strengthUnit":  "MG",
+    "strengthLabel":  null,
+    "quantityRequested":  20,
+    "quantityUnit":  "TABLET",
+    "status":  "COMPLETED",
+    "adminId":  "e2157021-9708-47d9-989a-187dcc9911e4",
+    "decisionReason":  null,
+    "handoverArrangedAt":  "2026-11-22T12:06:35.460195Z",
+    "handoverNote":  "Collect at Colombo Pharmacy Counter 1 with Reference ID",
+    "patientConfirmedAt":  "2026-11-22T12:06:35.483695Z",
+    "donorConfirmedAt":  "2026-11-22T12:06:35.501762889Z",
+    "doctorConfirmationStatus":  null,
+    "issueReason":  null,
+    "issueReportedBy":  null,
+    "issueReportedAt":  null,
+    "cancelReason":  null,
+    "cancelledBy":  null,
+    "cancelledAt":  null,
+    "prescriptionStatus":  "APPROVED",
+    "prescriptionValidUntil":  "2027-05-21",
+    "prescriptionUrgent":  false,
+    "donorVerificationStatus":  "APPROVED",
+    "donorBlocked":  false,
+    "warnings":  [
+                     "NMRA registration status is UNKNOWN"
+                 ],
+    "createdAt":  "2026-11-22T12:06:35.385668Z",
+    "updatedAt":  "2026-11-22T12:06:35.502675700Z"
+}
+```
+
+### 4.8 Notification Inbox Feed (`GET /api/v1/notifications`)
+Delivers in-app status updates for approvals, claims, and handovers.
+
+**Response (HTTP 200 OK):**
+```json
+{"content":[{"id":"8e8b9f61-062a-4598-ada1-b69c9ef25765","title":"Medicine Handover Completed","message":"Handover of Palbociclib has completed successfully.","type":"CLAIM_COMPLETED","referenceId":"2a61995b-b56c-4e90-aee1-906591e08df6","readAt":null,"createdAt":"2026-11-22T12:06:35.505290Z"},{"id":"47dcdbc9-e043-4db6-83aa-2271bb2cf8a4","title":"Donor Confirmed Handover","message":"The donor has confirmed the handover of your medicine.","type":"HANDOVER_CONFIRMED_BY_OTHER","referenceId":"2a61995b-b56c-4e90-aee1-906591e08df6","readAt":null,"createdAt":"2026-11-22T12:06:35.502038Z"},{"id":"d8af101d-f0fb-4ec3-9a74-9de4bcfca8dd","title":"Handover Arranged","message":"Handover instructions for your claim: Collect at Colombo Pharmacy Counter 1 with Reference ID","type":"HANDOVER_ARRANGED","referenceId":"2a61995b-b56c-4e90-aee1-906591e08df6","readAt":null,"createdAt":"2026-11-22T12:06:35.463046Z"},{"id":"42c660e8-6dff-417f-ba41-27ed7dc5ebc5","title":"Claim Approved","message":"Your request for Palbociclib has been approved by an administrator.","type":"CLAIM_APPROVED","referenceId":"2a61995b-b56c-4e90-aee1-906591e08df6","readAt":null,"createdAt":"2026-11-22T12:06:35.440223Z"},{"id":"dfe28d1e-9ab8-4851-a1e8-4089379df353","title":"Prescription Approved","message":"Your prescription has been approved by an administrator.","type":"PRESCRIPTION_APPROVED","referenceId":"3fff77a9-55fd-4d7a-ba06-b3bfee9bead9","readAt":null,"createdAt":"2026-11-22T12:06:35.105611Z"},{"id":"93fd6b18-200a-4775-b64f-ef0ddb289f9d","title":"Account Approved","message":"Your account verification has been approved.","type":"USER_APPROVED","referenceId":"6954f53c-5420-4482-a4c2-17aa73dddbb5","readAt":null,"createdAt":"2026-11-22T12:06:34.771491Z"}],"pageNumber":0,"pageSize":20,"totalElements":6,"totalPages":1,"first":true,"last":true}
+```
 
 ---
 
-## 11. Push Notifications & Client Polling
+## 5. Enum Reference
 
-1. **FCM Push Notifications**: Mobile clients should register device tokens via `POST /api/v1/devices` upon login and unregister on logout (`DELETE /api/v1/devices/{id}`).
-2. **Notification Inbox**: Clients poll `GET /api/v1/notifications?unreadOnly=true` every 30 seconds while the app is foregrounded.
-3. **Notification Types**:
-   - `USER_APPROVED`, `USER_REJECTED`
-   - `PRESCRIPTION_APPROVED`, `PRESCRIPTION_REJECTED`
-   - `LISTING_APPROVED`, `LISTING_REJECTED`
-   - `CLAIM_REQUESTED`, `CLAIM_APPROVED`, `HANDOVER_ARRANGED`, `CLAIM_COMPLETED`, `CLAIM_ISSUE_REPORTED`
+- **UserRole**: `PATIENT`, `DONOR`, `DOCTOR`, `ADMIN`
+- **DonorType**: `INDIVIDUAL`, `PHARMACY`
+- **UserStatus**: `PENDING_VERIFICATION`, `ACTIVE`, `REJECTED`, `BLOCKED`
+- **HandlingClass**: `A` (General), `B` (Pharmacy Only), `C` (Clinician Administered), `D` (Special Risk)
+- **ClaimStatus**: `REQUESTED`, `ADMIN_APPROVED`, `HANDOVER_ARRANGED`, `COMPLETED`, `REJECTED`, `CANCELLED`, `ISSUE_REPORTED`
+- **ReportType**: `SUSPICIOUS_LISTING`, `SUSPICIOUS_USER`, `COUNTERFEIT_CONCERN`, `HARASSMENT`, `OTHER`

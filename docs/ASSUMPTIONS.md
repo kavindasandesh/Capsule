@@ -267,7 +267,11 @@ This file records every assumption made during implementation. Review and update
     Hardcoded default credentials (such as example admin or demo passwords) are forbidden in all git-tracked files. The application reads runtime credentials via environment variables (`ADMIN_PASSWORD`, `DEMO_PASSWORD`), and CI / verification suites enforce empty results on cached git scans for known placeholders.
 
 82. **Documentation Example Provenance & JSON Validity Verification**:
-    All JSON payloads in `docs/API_GUIDE.md` are captured from real HTTP interactions against the live demo stack via `scripts/refresh-api-examples.ps1` and tested via `ApiGuideDocumentationTest.java` to ensure valid JSON syntax, zero hardcoded production secrets, zero raw JWT tokens, and valid domain names (`@demo.capsule.test` or `@capsule.lk`).
+    All 29 JSON request/response payloads in `docs/API_GUIDE.md` are captured from real HTTP interactions against the live demo stack via `scripts/smoke-test.ps1 -SaveExamples` and saved to `docs/examples/`. `ApiGuideDocumentationTest.java` verifies that every JSON code block in `docs/API_GUIDE.md` equals a file in `docs/examples/`, every file in `docs/examples/` is represented in the guide, every top-level property across all examples is defined in `docs/openapi.json` schemas, and all examples are free of raw tokens, secrets, and unauthorized email domains.
+
+83. **Authoritative Traceability Matrix & Documentation Path Verification**:
+    `docs/traceability.yml` and `docs/TRACEABILITY.md` maintain a 1:1 mapping of all functional (FR1–FR13) and non-functional (NFR1–NFR8) requirements. `TraceabilityTest.java` reflectively guarantees that every referenced Spring MVC endpoint exists, every referenced test method exists by exact name, and all documentation paths referenced in notes exist on disk. Transport encryption (NFR1/NFR8) requires an external TLS reverse proxy (example in `docs/DEPLOYMENT.md`) as the container stack does not bundle a TLS proxy; NIC numbers remain plain text in v1 (NFR1 marked PARTIAL). Claim approval performs pessimistic write lock reservation on listing inventory; claim creation (REQUESTED) reserves no inventory (FR7).
+
 
 
 

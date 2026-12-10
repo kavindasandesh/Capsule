@@ -1,163 +1,212 @@
 requirements:
   - id: FR1
-    name: "User Registration & Multi-Role Identity"
+    name: "Users can register and log in as patient or donor; admins are created internally"
     status: IMPLEMENTED
     endpoints:
       - "POST /api/v1/auth/register"
       - "POST /api/v1/auth/login"
+      - "POST /api/v1/auth/refresh"
+      - "POST /api/v1/auth/logout"
     testMethods:
       - "com.capsule.auth.AuthIntegrationTest#shouldRegisterPatientSuccessfully"
       - "com.capsule.auth.AuthIntegrationTest#shouldRegisterPharmacyDonorSuccessfully"
-    notes: "Supports PATIENT, DONOR (individual and pharmacy), and DOCTOR with SLMC validation."
+      - "com.capsule.auth.AuthIntegrationTest#shouldSeedAdminUserOnStartup"
+      - "com.capsule.auth.AuthIntegrationTest#shouldHandleFullAuthAndProfileLifecycle"
+      - "com.capsule.auth.AuthIntegrationTest#shouldRejectAdminSelfRegistration"
+    notes: "Supports PATIENT, DONOR (individual and pharmacy), and DOCTOR. Admins are seeded internally via AdminSeeder (startup) only — no self-registration path for ADMIN role."
 
   - id: FR2
-    name: "User Verification & Rejection Workflow"
+    name: "Patients can upload an NIC image and prescription images"
+    status: IMPLEMENTED
+    endpoints:
+      - "POST /api/v1/files"
+      - "GET /api/v1/files/{id}"
+      - "POST /api/v1/patient/prescriptions"
+      - "GET /api/v1/patient/prescriptions"
+    testMethods:
+      - "com.capsule.file.FileIntegrationTest#shouldUploadValidFileSuccessfully"
+      - "com.capsule.file.FileIntegrationTest#shouldEnforcePurposeByRole"
+      - "com.capsule.prescription.PrescriptionIntegrationTest#shouldCreatePrescriptionSuccessfully"
+    notes: "NIC image stored server-side as AES-256-GCM encrypted blob; NIC number stored as plain text in v1 (column-level encryption is a roadmap item). Prescription files likewise encrypted."
+
+  - id: FR3
+    name: "Admins can view a queue of pending users and prescriptions and approve or reject each with a reason"
     status: IMPLEMENTED
     endpoints:
       - "GET /api/v1/admin/users"
       - "POST /api/v1/admin/users/{id}/approve"
       - "POST /api/v1/admin/users/{id}/reject"
       - "POST /api/v1/admin/users/{id}/block"
-      - "POST /api/v1/users/me/resubmit"
+      - "GET /api/v1/admin/prescriptions"
+      - "POST /api/v1/admin/prescriptions/{id}/approve"
+      - "POST /api/v1/admin/prescriptions/{id}/reject"
     testMethods:
       - "com.capsule.admin.AdminVerificationIntegrationTest#shouldAllowAdminToApproveUserAndAuditAction"
       - "com.capsule.admin.AdminVerificationIntegrationTest#shouldAllowAdminToRejectUserWithReasonAndAuditAction"
-      - "com.capsule.admin.AdminVerificationIntegrationTest#shouldAllowAdminToBlockAndUnblockUserAndAuditAction"
-    notes: "Requires NIC document verification; cascade-cancels active claims on block."
-
-  - id: FR3
-    name: "Medicine Catalog Browse & Search"
-    status: IMPLEMENTED
-    endpoints:
-      - "GET /api/v1/catalog"
-      - "GET /api/v1/catalog/{id}"
-      - "POST /api/v1/admin/catalog"
-    testMethods:
-      - "com.capsule.catalog.MedicineCatalogIntegrationTest#shouldSearchAndFilterCatalog"
-      - "com.capsule.catalog.MedicineCatalogIntegrationTest#shouldEnforceAdminRoleAndAuditOnCatalogMutations"
-    notes: "Enforces Class A, B, C, D classification and allowed dosage forms."
+      - "com.capsule.admin.AdminVerificationIntegrationTest#shouldAllowAdminToApproveAndRejectPrescriptions"
+      - "com.capsule.admin.AdminVerificationIntegrationTest#shouldRequireNonBlankReasonOnRejectEndpoints"
+      - "com.capsule.admin.AdminVerificationIntegrationTest#shouldAllowAdminToListAndFilterUsersWithPaginationAndEnforceAdminOnly"
+    notes: "Rejection requires a non-blank reason; reason stored in audit_logs and returned to user on resubmission. DOCTOR role requires council registration number."
 
   - id: FR4
-    name: "Prescription Upload & Validation"
-    status: IMPLEMENTED
-    endpoints:
-      - "POST /api/v1/patient/prescriptions"
-      - "GET /api/v1/patient/prescriptions"
-      - "POST /api/v1/admin/prescriptions/{id}/approve"
-    testMethods:
-      - "com.capsule.prescription.PrescriptionIntegrationTest#shouldCreatePrescriptionSuccessfully"
-      - "com.capsule.admin.AdminVerificationIntegrationTest#shouldAllowAdminToApproveAndRejectPrescriptions"
-    notes: "Validates future expiry, items array, encrypted files, and optional doctor confirmation."
-
-  - id: FR5
-    name: "Donor Medicine Listing Creation & Classification"
+    name: "Donors can create medicine listings with name, strength, dosage form, quantity, batch, expiry date and photos"
     status: IMPLEMENTED
     endpoints:
       - "POST /api/v1/donor/listings"
       - "GET /api/v1/donor/listings"
-      - "POST /api/v1/admin/listings/{id}/approve"
+      - "GET /api/v1/donor/listings/{id}"
+      - "PUT /api/v1/donor/listings/{id}"
+      - "POST /api/v1/donor/listings/{id}/withdraw"
     testMethods:
       - "com.capsule.listing.ListingIntegrationTest#shouldAllowApprovedPharmacyDonorToCreateListingForClassB"
       - "com.capsule.listing.ListingIntegrationTest#shouldRejectIndividualDonorForClassB"
-      - "com.capsule.listing.ListingIntegrationTest#shouldRejectListingForClassCClinicianAdministered"
       - "com.capsule.listing.ListingIntegrationTest#shouldAllowListingForClassDAndKeepPendingUntilSpecialRiskVerified"
-    notes: "Class B restricted to pharmacies; Class D requires special risk verification before approval."
+      - "com.capsule.listing.ListingIntegrationTest#shouldRejectListingWithShelfLifeUnderSixMonths"
+      - "com.capsule.listing.ListingIntegrationTest#shouldAllowDonorToGetAndFilterMyListings"
+    notes: "Class B restricted to pharmacy donors; Class C (clinician-administered) cannot be listed; Class D requires special risk verification. At least 1 and at most 5 photos; minimum 6 months remaining shelf life."
+
+  - id: FR5
+    name: "Admins can verify or reject listings; rejected listings show a reason"
+    status: IMPLEMENTED
+    endpoints:
+      - "GET /api/v1/admin/listings"
+      - "POST /api/v1/admin/listings/{id}/approve"
+      - "POST /api/v1/admin/listings/{id}/reject"
+    testMethods:
+      - "com.capsule.admin.AdminVerificationIntegrationTest#shouldAllowAdminToRejectListingWithReason"
+      - "com.capsule.admin.AdminVerificationIntegrationTest#shouldRefuseClassDApprovalUntilSpecialRiskVerified"
+      - "com.capsule.admin.AdminVerificationIntegrationTest#shouldAllowAdminToListAndFilterListingsWithPaginationAndEnforceAdminOnly"
+    notes: "Rejected listings return to donor with the rejection reason. Class D listings cannot be approved until admin ticks special-risk verification."
 
   - id: FR6
-    name: "Smart Matching & Proximity Ranking"
+    name: "The system matches verified patient needs to verified listings using the matching rules"
     status: IMPLEMENTED
     endpoints:
       - "GET /api/v1/patient/prescriptions/{prescriptionId}/items/{itemId}/matches"
     testMethods:
       - "com.capsule.matching.MatchingIntegrationTest#testRankingOrderCoverageDistanceExpiryTiebreak"
       - "com.capsule.matching.MatchingIntegrationTest#testRemainingNeedMathWithPartialClaims"
+      - "com.capsule.matching.MatchingIntegrationTest#testWrongStrengthExcluded"
+      - "com.capsule.matching.MatchingIntegrationTest#testExpiredWithinBufferExcluded"
       - "com.capsule.demo.DemoDataSeederIntegrationTest#shouldReturnRankedResultsForDemoPatientMatch"
-    notes: "Matches on exact strength or label; ranks by coverage, distance (Haversine), and FEFO expiry."
+    notes: "Matches on exact normalised strength or combination label; ranks by coverage ratio, Haversine distance, and FEFO expiry. Blocked and unapproved donors excluded."
 
   - id: FR7
-    name: "Medicine Claim Creation & Reservation Lock"
+    name: "Patients can claim a match; admins approve or reject the pairing"
     status: IMPLEMENTED
     endpoints:
       - "POST /api/v1/patient/claims"
       - "GET /api/v1/patient/claims"
+      - "POST /api/v1/admin/claims/{id}/approve"
+      - "POST /api/v1/admin/claims/{id}/reject"
     testMethods:
       - "com.capsule.claim.ClaimIntegrationTest#testDuplicateActiveClaimReturns409"
       - "com.capsule.claim.ClaimConcurrencyTest#testCompetingApprovalsNeverExceedAvailableQuantity"
-    notes: "Pessimistic lock reserves listing quantity; duplicate active claims prohibited."
+      - "com.capsule.claim.AdminClaimWorkQueueIntegrationTest#testAdminClaimsQueueOrderingAndFilters"
+    notes: "Listing quantity is reserved at admin approval with a pessimistic write lock (a REQUESTED claim reserves nothing). Duplicate active claims on the same listing prohibited. Claims sorted urgent-first then oldest in admin queue."
 
   - id: FR8
-    name: "Administrative Claim Review & Handover Arrangement"
+    name: "Verified doctors can confirm a prescription or claim on request"
     status: IMPLEMENTED
     endpoints:
-      - "GET /api/v1/admin/claims"
-      - "POST /api/v1/admin/claims/{id}/approve"
-      - "POST /api/v1/admin/claims/{id}/arrange-handover"
-      - "POST /api/v1/admin/claims/{id}/reject"
+      - "GET /api/v1/doctor/confirmations"
+      - "POST /api/v1/doctor/confirmations/{id}/confirm"
+      - "POST /api/v1/doctor/confirmations/{id}/reject"
     testMethods:
-      - "com.capsule.claim.AdminClaimWorkQueueIntegrationTest#testAdminClaimsQueueOrderingAndFilters"
-      - "com.capsule.claim.AdminClaimWorkQueueIntegrationTest#testHandoverNoteAndDateVisibilityAndAccessControl"
-    notes: "Claims sorted urgent first, then oldest; handover note visible only to counterparty & admin."
+      - "com.capsule.admin.AdminVerificationIntegrationTest#shouldHandleDoctorConfirmationFlow"
+      - "com.capsule.claim.ClaimIntegrationTest#testClassDDoctorConfirmationFlow"
+    notes: "Only the assigned doctor can respond. Council registration number is stored; no live SLMC API validation in v1."
 
   - id: FR9
-    name: "Two-Party Physical Handover Confirmation"
-    status: IMPLEMENTED
+    name: "Users receive notifications on status changes (approved, matched, rejected, handover)"
+    status: PARTIAL
     endpoints:
-      - "POST /api/v1/claims/{id}/confirm-handover"
+      - "GET /api/v1/notifications"
+      - "POST /api/v1/notifications/{id}/read"
+      - "GET /api/v1/notifications/unread-count"
     testMethods:
-      - "com.capsule.claim.ClaimIntegrationTest#testFullHappyPathClaimLifecycle"
-      - "com.capsule.claim.ClaimConcurrencyTest#testBothPartiesConfirmHandoverSimultaneously"
-    notes: "Both patient and donor confirm handover before status transitions to COMPLETED and stock deducts."
+      - "com.capsule.notification.NotificationIntegrationTest#testReadAndUnreadCountOperations"
+      - "com.capsule.notification.NotificationEventTypesIntegrationTest#testClaimApprovedNotification"
+    notes: "In-app inbox notifications fully implemented for all state transitions. FCM push (LoggingFcmPushSender) and email (LoggingEmailSender) are stub implementations that log only — no real push or email is delivered in v1."
 
   - id: FR10
-    name: "Issue Reporting & Safety Flagging"
+    name: "Patients and donors can search and filter available medicines"
     status: IMPLEMENTED
     endpoints:
-      - "POST /api/v1/claims/{id}/report-issue"
-      - "POST /api/v1/reports"
-      - "GET /api/v1/admin/user-reports"
+      - "GET /api/v1/listings/search"
+      - "GET /api/v1/catalog"
     testMethods:
-      - "com.capsule.claim.ClaimIntegrationTest#testIssueReportAndResolve"
-      - "com.capsule.report.UserReportIntegrationTest#testAdminReportQueueOrderingAndDetail"
-    notes: "Transitions claim to ISSUE_REPORTED and triggers administrative audit and safety review."
+      - "com.capsule.listing.PublicListingSearchIntegrationTest#testSearchByQueryFilter"
+      - "com.capsule.listing.PublicListingSearchIntegrationTest#testSearchByCategoryFilter"
+      - "com.capsule.listing.PublicListingSearchIntegrationTest#testSearchMinimalDonorDtoExposesNoContactPii"
+      - "com.capsule.catalog.MedicineCatalogIntegrationTest#shouldSearchAndFilterCatalog"
+    notes: "Public listing search filters by query, category, dosage form, and catalog ID. Donor PII (name, phone, address) is excluded from search results; only public_alias is exposed."
 
   - id: FR11
-    name: "Scheduled Background Automation"
+    name: "Admins can manage the approved medicine list and block users"
     status: IMPLEMENTED
     endpoints:
-      - "GET /actuator/health"
+      - "GET /api/v1/catalog"
+      - "POST /api/v1/admin/catalog"
+      - "PATCH /api/v1/admin/catalog/{id}/active"
+      - "POST /api/v1/admin/users/{id}/block"
+      - "POST /api/v1/admin/users/{id}/unblock"
     testMethods:
-      - "com.capsule.jobs.ScheduledJobsIntegrationTest#testListingExpiryThresholdBoundaries"
-      - "com.capsule.jobs.ScheduledJobsIntegrationTest#testStaleClaimRequestJob"
-      - "com.capsule.jobs.SchedulerBeansPresenceTest#testSchedulerBeansPresentWhenJobsEnabledIsTrue"
-    notes: "Nightly listing expiry check; 6-hourly stale claim reservation release; idempotent batched sweeps."
+      - "com.capsule.catalog.MedicineCatalogIntegrationTest#shouldEnforceAdminRoleAndAuditOnCatalogMutations"
+      - "com.capsule.admin.AdminVerificationIntegrationTest#shouldAllowAdminToBlockAndUnblockUserAndAuditAction"
+      - "com.capsule.admin.AdminBlockCascadeIntegrationTest#testBlockPatientCancelsPendingRequestedClaimsAndNotifiesDonorWithAliasOnly"
+    notes: "Blocking a user cascade-cancels their active claims and withdraws zero-reserved listings. Catalog mutations are audit-logged."
 
   - id: FR12
-    name: "Executive & Operational Summary Reporting"
+    name: "The system records an audit log of admin actions"
     status: IMPLEMENTED
     endpoints:
+      - "GET /api/v1/admin/audit-logs"
       - "GET /api/v1/admin/reports/verifications-summary"
       - "GET /api/v1/admin/reports/handovers-summary"
       - "GET /api/v1/admin/reports/listings-summary"
     testMethods:
+      - "com.capsule.admin.AdminVerificationIntegrationTest#shouldAllowAdminToQueryFilterableAuditLogs"
+      - "com.capsule.admin.AdminVerificationIntegrationTest#shouldRollbackAdminActionWhenAuditInsertFails"
       - "com.capsule.report.AdminSummaryReportsIntegrationTest#testVerificationsSummaryReport"
       - "com.capsule.report.AdminSummaryReportsIntegrationTest#testHandoversSummaryReport"
       - "com.capsule.report.AdminSummaryReportsIntegrationTest#testListingsSummaryReport"
-    notes: "Aggregate operational metrics, stuck claims detection, and category-level inventory counts."
+    notes: "Audit log records admin actor UUID, target entity UUID, action, and reason in the same transaction. UPDATE and DELETE on audit_logs are schema-level forbidden (database trigger). Summary reports aggregate verification, listing, and handover counts."
 
   - id: FR13
-    name: "Mobile Push & Notification Dispatch"
+    name: "Users can report suspicious listings or users"
     status: IMPLEMENTED
     endpoints:
-      - "POST /api/v1/devices"
-      - "DELETE /api/v1/devices/{id}"
-      - "GET /api/v1/notifications"
+      - "POST /api/v1/reports"
+      - "GET /api/v1/reports/mine"
+      - "GET /api/v1/admin/user-reports"
+      - "POST /api/v1/admin/user-reports/{id}/start-review"
+      - "POST /api/v1/admin/user-reports/{id}/resolve"
     testMethods:
-      - "com.capsule.notification.NotificationIntegrationTest#testDeviceTokenUpsertAndDelete"
-      - "com.capsule.notification.NotificationIntegrationTest#testReadAndUnreadCountOperations"
-    notes: "Dispatches FCM push notifications and system inbox notifications for key state transitions."
+      - "com.capsule.report.UserReportIntegrationTest#testResolveActionDismiss"
+      - "com.capsule.report.UserReportIntegrationTest#testResolveActionBlockUser"
+      - "com.capsule.report.UserReportIntegrationTest#testAdminReportQueueOrderingAndFilters"
+      - "com.capsule.report.UserReportIntegrationTest#testDuplicateReportReturns409"
+      - "com.capsule.report.UserReportIntegrationTest#testDailyReportLimitExceededReturns400"
+    notes: "Reports can target listings or users. Duplicate active reports on the same entity are rejected (409). Daily report limit enforced. Admin can dismiss, resolve with no action, block user, or reject listing."
 
   - id: NFR1
-    name: "Zero-Knowledge PII Protection & Data Sanitization"
+    name: "Security — Authentication, authorisation, and injection hardening"
+    status: PARTIAL
+    endpoints:
+      - "POST /api/v1/auth/login"
+      - "POST /api/v1/auth/refresh"
+      - "POST /api/v1/auth/logout"
+    testMethods:
+      - "com.capsule.auth.AuthIntegrationTest#shouldReturn401ForExpiredAccessToken"
+      - "com.capsule.auth.AuthIntegrationTest#shouldInvalidateNewlyIssuedTokenOnReuse"
+      - "com.capsule.security.AuthorizationSweepIntegrationTest#testAllNonPublicEndpointsReturn401WhenUnauthenticated"
+      - "com.capsule.security.AuthorizationSweepIntegrationTest#testRoleMatrixAcrossAllEndpoints"
+      - "com.capsule.security.ProductionProfileValidationTest#shouldRejectWeakOrExampleJwtSecret"
+    notes: "15-minute access token; 7-day rotating refresh token family with reuse-detection revocation. HMAC-SHA256 JWT with >= 256-bit secret required in prod. URL-level and method-level (@PreAuthorize) dual-tier access control. Transport encryption requires a TLS reverse proxy (example in docs/DEPLOYMENT.md) not provided in the container stack; NIC numbers are stored as plain text in v1."
+
+  - id: NFR2
+    name: "Privacy — PII masking and log sanitization"
     status: IMPLEMENTED
     endpoints:
       - "GET /api/v1/donor/claims"
@@ -166,39 +215,63 @@ requirements:
       - "com.capsule.claim.ClaimIntegrationTest#testPrivacyMaskingStrictEnforcement"
       - "com.capsule.security.LogSanitizationIntegrationTest#shouldSanitizeLogsAcrossAuthenticationAndStorage"
       - "com.capsule.security.LogSanitizationIntegrationTest#shouldSanitizeLogsOnDuplicateEmailRegistration"
-    notes: "Strips counterparty names, addresses, phones from match and claim payloads; sanitizes logs."
-
-  - id: NFR2
-    name: "Rate Limiting & DoS Hardening"
-    status: IMPLEMENTED
-    endpoints:
-      - "POST /api/v1/auth/login"
-      - "POST /api/v1/auth/register"
-    testMethods:
-      - "com.capsule.security.RateLimitingIntegrationTest#shouldReturn429WhenIpLimitExceeded"
-      - "com.capsule.security.RateLimitingIntegrationTest#shouldNotAllowSpoofedFirstXffHeaderToBypassRateLimit"
-    notes: "Caffeine cache token bucket limiter with rightmost X-Forwarded-For trusted hop IP resolution."
+      - "com.capsule.security.LogSanitizationIntegrationTest#shouldSanitizeLogsOnMalformedAndExpiredJwt"
+    notes: "Counterparty names, addresses, phones stripped from match and claim payloads; only public_alias exposed. Application logs sanitize PII: entity IDs only, no emails, NICs, tokens, or filenames."
 
   - id: NFR3
-    name: "Cryptographic File Storage & Document Protection"
-    status: IMPLEMENTED
+    name: "Performance — Response time and throughput"
+    status: PARTIAL
     endpoints:
-      - "POST /api/v1/files"
-      - "GET /api/v1/files/{id}"
+      - "GET /api/v1/patient/prescriptions/{prescriptionId}/items/{itemId}/matches"
+      - "GET /api/v1/admin/reports/verifications-summary"
     testMethods:
-      - "com.capsule.file.FileIntegrationTest#shouldUploadValidFileSuccessfully"
-      - "com.capsule.file.FileIntegrationTest#shouldVerifyFileOnDiskIsNotPlaintext"
-      - "com.capsule.file.FileIntegrationTest#shouldAllowOwnerToDownloadWithRequiredSecurityHeaders"
-      - "com.capsule.file.FileIntegrationTest#shouldAllowAdminToDownloadAndRecordAudit"
-    notes: "AES-256 GCM client-encrypted blob storage; MIME and 10MB size limits enforced."
+      - "com.capsule.matching.MatchingIntegrationTest#test5000ListingSeedPerformanceReturnsUnderTwoSeconds"
+      - "com.capsule.report.AdminSummaryReportsIntegrationTest#testReportsPerformanceUnderTwoSeconds"
+    notes: "Matching over 5000 listings returns in under 2 seconds in integration tests (Testcontainers). Full load testing (Gatling/k6) and SLA monitoring are out of scope for v1 backend."
 
   - id: NFR4
-    name: "JWT Token Security & Session Invalidation"
+    name: "Availability — Uptime and restart resilience"
+    status: OUT_OF_BACKEND_SCOPE
+    notes: "High-availability deployment (multi-instance, load balancer, health-check probes) is an infrastructure concern. The backend exposes GET /actuator/health for probe use. Actual uptime SLAs and failover are not enforced by application code."
+
+  - id: NFR5
+    name: "Usability — API discoverability and error clarity"
+    status: PARTIAL
+    endpoints:
+      - "GET /v3/api-docs"
+      - "GET /swagger-ui.html"
+    testMethods:
+      - "com.capsule.config.OpenApiDocsIntegrationTest#shouldExposeAuthAndUserEndpointsInApiDocs"
+      - "com.capsule.config.OpenApiDocsSyncTest#shouldVerifyOpenApiDocsAreInSync"
+    notes: "OpenAPI 3 spec auto-generated and kept in sync with docs/openapi.json. Swagger UI enabled in dev and demo profiles. UI/UX usability (font size, mobile layout) is a frontend concern outside backend scope."
+
+  - id: NFR6
+    name: "Compatibility — Client and protocol compatibility"
+    status: OUT_OF_BACKEND_SCOPE
+    notes: "REST/JSON API compatible with any HTTP client. CORS configured per environment. Dart client code generation from OpenAPI 3 is verified via openapi-generator and dart analyze, but runtime compatibility testing in mobile SDKs is a client-side concern."
+
+  - id: NFR7
+    name: "Maintainability — Code quality, CI, and scheduled background jobs"
+    status: IMPLEMENTED
+    configItem: "capsule.jobs.enabled"
+    testMethods:
+      - "com.capsule.docs.ApiGuideDocumentationTest#shouldVerifyAllJsonBlocksInApiGuideAreValidAndSafe"
+      - "com.capsule.traceability.TraceabilityTest#shouldVerifyAllReferencedEndpointsAndTestMethodsExist"
+      - "com.capsule.jobs.ScheduledJobsIntegrationTest#testListingExpiryJobThresholdsAndReservedClaims"
+      - "com.capsule.jobs.ScheduledJobsIntegrationTest#testStaleClaimRequestJob"
+      - "com.capsule.jobs.ScheduledJobsIntegrationTest#testOrphanFileCleanupJob"
+      - "com.capsule.jobs.ScheduledJobsIntegrationTest#testRefreshTokenCleanupJob"
+      - "com.capsule.jobs.SchedulerBeansPresenceTest#testSchedulerBeansPresentWhenJobsEnabledIsTrue"
+    notes: "Phase 6A delivered 4 scheduled background jobs running with default timezone Asia/Colombo: ListingExpiryJob ('0 0 1 * * *' at 01:00), StaleClaimRequestJob ('0 0 2 * * *' at 02:00), OrphanFileCleanupJob ('0 0 3 * * *' at 03:00), and RefreshTokenCleanupJob ('0 0 4 * * *' at 04:00). All jobs are tested and toggleable via capsule.jobs.enabled. Audit logs are strictly append-only (no archive/deletion job exists to preserve immutable audit trail). OpenAPI spec, traceability matrix, and zero-PII logging verified via automated tests."
+
+  - id: NFR8
+    name: "Auditability — Immutable audit trail and admin accountability"
     status: IMPLEMENTED
     endpoints:
-      - "POST /api/v1/auth/login"
-      - "POST /api/v1/auth/refresh"
+      - "GET /api/v1/admin/audit-logs"
     testMethods:
-      - "com.capsule.auth.AuthIntegrationTest#shouldSeedAdminUserOnStartup"
-      - "com.capsule.security.ProductionProfileValidationTest#shouldRejectWeakOrExampleJwtSecret"
-    notes: "15-minute access token; 7-day rotating refresh token family with reuse attack detection."
+      - "com.capsule.admin.AdminVerificationIntegrationTest#shouldSanitizeAuditDetailsToContainOnlyIdsActionAndReason"
+      - "com.capsule.migration.SchemaHardeningIntegrationTest#shouldRejectUpdateOnAuditLogs"
+      - "com.capsule.migration.SchemaHardeningIntegrationTest#shouldRejectDeleteOnAuditLogs"
+      - "com.capsule.migration.SchemaHardeningIntegrationTest#shouldRejectTruncateOnAuditLogs"
+    notes: "audit_logs table is append-only: UPDATE, DELETE, and TRUNCATE are blocked at database level by triggers. Transport encryption depends on a TLS-terminating reverse proxy (such as the Caddy example configuration in docs/DEPLOYMENT.md) — not enforced by application code."
