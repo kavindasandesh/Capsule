@@ -260,12 +260,9 @@ class AuthorizationSweepIntegrationTest {
         if (path.startsWith("/api/v1/doctor")) {
             return role == UserRole.DOCTOR;
         }
-        if (path.startsWith("/api/v1/donor/listings")) {
-            // Patient can also access donor listings as individual donor
-            return role == UserRole.DONOR || role == UserRole.PATIENT;
-        }
         if (path.startsWith("/api/v1/donor")) {
-            return role == UserRole.DONOR;
+            // Patient can also access donor endpoints for listings they donate
+            return role == UserRole.DONOR || role == UserRole.PATIENT;
         }
         if (path.startsWith("/api/v1/patient")) {
             return role == UserRole.PATIENT;

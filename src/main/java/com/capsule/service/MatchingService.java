@@ -167,48 +167,59 @@ public class MatchingService {
 
     @Transactional(readOnly = true)
     public PageResponse<MatchedListingResponse> searchPublicListings(
-            String q, UUID catalogId, String category, DosageForm dosageForm, Pageable pageable) {
+            String q, UUID catalogId, String category, DosageForm dosageForm, String district, Pageable pageable) {
 
         LocalDate minExpiryDate = LocalDate.now().plusDays(handoverBufferDays);
         String queryPattern = (q != null && !q.trim().isBlank()) ? "%" + q.trim().toLowerCase() + "%" : null;
         String normalizedCategory = (category != null && !category.trim().isBlank()) ? category.trim().toLowerCase() : null;
+        String normalizedDistrict = (district != null && !district.trim().isBlank()) ? district.trim().toLowerCase() : null;
 
         Page<Listing> page = listingRepository.searchAvailableListings(
-                minExpiryDate, catalogId, normalizedCategory, dosageForm, queryPattern, pageable);
+                minExpiryDate, catalogId, normalizedCategory, dosageForm, normalizedDistrict, queryPattern, pageable);
 
-        return PageResponse.of(page.map(listing -> {
-            String pharmacyName = listing.getDonor().getDonorType() == DonorType.PHARMACY ?
-                    listing.getDonor().getPharmacyName() : null;
+        return PageResponse.of(page.map(this::mapToPublicListingResponse));
+    }
 
-            List<UUID> photoIds = listingPhotoRepository.findByListingId(listing.getId()).stream()
-                    .map(lp -> lp.getFile().getId())
-                    .toList();
+    @Transactional(readOnly = true)
+    public MatchedListingResponse getPublicListingById(UUID listingId) {
+        LocalDate minExpiryDate = LocalDate.now().plusDays(handoverBufferDays);
+        Listing listing = listingRepository.findPublicListingById(listingId, minExpiryDate)
+                .orElseThrow(() -> new ResourceNotFoundException("Listing not found: " + listingId));
+        return mapToPublicListingResponse(listing);
+    }
 
-            return MatchedListingResponse.builder()
-                    .listingId(listing.getId())
-                    .catalogId(listing.getCatalog().getId())
-                    .catalogCode(listing.getCatalog().getCode())
-                    .medicineName(listing.getCatalog().getDisplayName())
-                    .handlingClass(listing.getCatalog().getHandlingClass())
-                    .dosageForm(listing.getDosageForm())
-                    .strengthValue(listing.getStrengthValue())
-                    .strengthUnit(listing.getStrengthUnit())
-                    .strengthLabel(listing.getStrengthLabel())
-                    .quantityAvailable(listing.getQuantityAvailable())
-                    .quantityTotal(listing.getQuantityTotal())
-                    .quantityUnit(listing.getQuantityUnit())
-                    .batchNumber(listing.getBatchNumber())
-                    .expiryDate(listing.getExpiryDate())
-                    .listingType(listing.getListingType())
-                    .priceNote(listing.getPriceNote())
-                    .packagingSealed(listing.isPackagingSealed())
-                    .storageNote(listing.getStorageNote())
-                    .donorType(listing.getDonor().getDonorType())
-                    .donorDistrict(listing.getDonor().getDistrict())
-                    .pharmacyName(pharmacyName)
-                    .photoFileIds(photoIds)
-                    .build();
-        }));
+    private MatchedListingResponse mapToPublicListingResponse(Listing listing) {
+        String pharmacyName = listing.getDonor().getDonorType() == DonorType.PHARMACY ?
+                listing.getDonor().getPharmacyName() : null;
+
+        List<UUID> photoIds = listingPhotoRepository.findByListingId(listing.getId()).stream()
+                .map(lp -> lp.getFile().getId())
+                .toList();
+
+        return MatchedListingResponse.builder()
+                .listingId(listing.getId())
+                .catalogId(listing.getCatalog().getId())
+                .catalogCode(listing.getCatalog().getCode())
+                .medicineName(listing.getCatalog().getDisplayName())
+                .handlingClass(listing.getCatalog().getHandlingClass())
+                .dosageForm(listing.getDosageForm())
+                .strengthValue(listing.getStrengthValue())
+                .strengthUnit(listing.getStrengthUnit())
+                .strengthLabel(listing.getStrengthLabel())
+                .quantityAvailable(listing.getQuantityAvailable())
+                .quantityTotal(listing.getQuantityTotal())
+                .quantityUnit(listing.getQuantityUnit())
+                .batchNumber(listing.getBatchNumber())
+                .expiryDate(listing.getExpiryDate())
+                .listingType(listing.getListingType())
+                .priceNote(listing.getPriceNote())
+                .packagingSealed(listing.isPackagingSealed())
+                .storageNote(listing.getStorageNote())
+                .donorType(listing.getDonor().getDonorType())
+                .donorDistrict(listing.getDonor().getDistrict())
+                .pharmacyName(pharmacyName)
+                .photoFileIds(photoIds)
+                .build();
     }
 
     private boolean strengthMatches(PrescriptionItem item, Listing listing) {

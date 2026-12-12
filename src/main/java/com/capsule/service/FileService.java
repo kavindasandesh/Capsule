@@ -7,6 +7,7 @@ import com.capsule.exception.PayloadTooLargeException;
 import com.capsule.exception.RateLimitExceededException;
 import com.capsule.exception.ResourceNotFoundException;
 import com.capsule.repository.DoctorConfirmationRepository;
+import com.capsule.repository.ListingPhotoRepository;
 import com.capsule.repository.PrescriptionFileRepository;
 import com.capsule.repository.StoredFileRepository;
 import com.capsule.storage.FileStorageService;
@@ -52,6 +53,7 @@ public class FileService {
     private final AuditService auditService;
     private final PrescriptionFileRepository prescriptionFileRepository;
     private final DoctorConfirmationRepository doctorConfirmationRepository;
+    private final ListingPhotoRepository listingPhotoRepository;
 
     @Transactional
     public FileUploadResponse upload(MultipartFile file, FilePurpose purpose, User uploader) {
@@ -121,7 +123,21 @@ public class FileService {
             }
         }
 
-        if (!isOwner && !isAdmin && !isAssignedDoctor) {
+        // An approved active user can view MEDICINE_PHOTO files attached to an APPROVED/RESERVED listing from an approved donor
+        boolean isApprovedListingPhoto = false;
+        if (stored.getPurpose() == FilePurpose.MEDICINE_PHOTO
+                && !requester.isBlocked()
+                && requester.getVerificationStatus() == VerificationStatus.APPROVED) {
+            Optional<ListingPhoto> lPhoto = listingPhotoRepository.findByFileId(fileId);
+            if (lPhoto.isPresent()) {
+                Listing listing = lPhoto.get().getListing();
+                isApprovedListingPhoto = (listing.getStatus() == ListingStatus.APPROVED || listing.getStatus() == ListingStatus.RESERVED)
+                        && !listing.getDonor().isBlocked()
+                        && listing.getDonor().getVerificationStatus() == VerificationStatus.APPROVED;
+            }
+        }
+
+        if (!isOwner && !isAdmin && !isAssignedDoctor && !isApprovedListingPhoto) {
             throw new ResourceNotFoundException("File not found");
         }
 

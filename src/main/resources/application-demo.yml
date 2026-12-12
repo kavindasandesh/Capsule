@@ -26,7 +26,7 @@ capsule:
   jobs:
     enabled: true
   cors:
-    allowed-origins: http://localhost:3000,http://localhost:5173,http://localhost:8080
+    allowed-origins: http://localhost:3000,http://localhost:5000,http://localhost:5173,http://localhost:8080
   demo:
     seed:
       enabled: ${CAPSULE_DEMO_SEED_ENABLED:true}

@@ -20,7 +20,7 @@ import java.util.UUID;
 @RestController
 @RequestMapping("/api/v1/donor")
 @RequiredArgsConstructor
-@PreAuthorize("hasRole('DONOR')")
+@PreAuthorize("hasAnyRole('DONOR', 'PATIENT')")
 @Tag(name = "Donor Requests & Claims", description = "Endpoints for donors to review claim requests against their listings with patient privacy protection and confirm handovers")
 public class DonorClaimController {
 

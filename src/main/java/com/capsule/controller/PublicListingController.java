@@ -36,6 +36,7 @@ public class PublicListingController {
             @RequestParam(required = false) UUID catalogId,
             @RequestParam(required = false) String category,
             @RequestParam(required = false) DosageForm dosageForm,
+            @RequestParam(required = false) String district,
             @PageableDefault(size = 20, sort = "createdAt", direction = Sort.Direction.DESC) Pageable pageable,
             @AuthenticationPrincipal UserPrincipal principal) {
 
@@ -43,6 +44,19 @@ public class PublicListingController {
             throw new ForbiddenException("Only approved, active accounts can search listings");
         }
 
-        return ResponseEntity.ok(matchingService.searchPublicListings(q, catalogId, category, dosageForm, pageable));
+        return ResponseEntity.ok(matchingService.searchPublicListings(q, catalogId, category, dosageForm, district, pageable));
+    }
+
+    @GetMapping("/{id}")
+    @Operation(summary = "Get public listing details", description = "Retrieve an active approved listing by ID with privacy masking on donor details")
+    public ResponseEntity<MatchedListingResponse> getPublicListing(
+            @PathVariable UUID id,
+            @AuthenticationPrincipal UserPrincipal principal) {
+
+        if (principal.isBlocked() || principal.getVerificationStatus() != VerificationStatus.APPROVED) {
+            throw new ForbiddenException("Only approved, active accounts can view listings");
+        }
+
+        return ResponseEntity.ok(matchingService.getPublicListingById(id));
     }
 }

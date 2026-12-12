@@ -39,7 +39,7 @@ public class SecurityConfig {
     @Value("${capsule.docs.enabled:false}")
     private boolean docsEnabled;
 
-    @Value("${capsule.cors.allowed-origins:http://localhost:3000,http://localhost:5173}")
+    @Value("${capsule.cors.allowed-origins:http://localhost:3000,http://localhost:5000,http://localhost:5173}")
     private String corsAllowedOrigins;
 
     @Bean
@@ -93,8 +93,7 @@ public class SecurityConfig {
 
                     auth.requestMatchers("/api/v1/admin/**").hasRole("ADMIN");
                     auth.requestMatchers("/api/v1/doctor/**").hasRole("DOCTOR");
-                    auth.requestMatchers("/api/v1/donor/listings/**").hasAnyRole("DONOR", "PATIENT");
-                    auth.requestMatchers("/api/v1/donor/**").hasRole("DONOR");
+                    auth.requestMatchers("/api/v1/donor/**").hasAnyRole("DONOR", "PATIENT");
                     auth.requestMatchers("/api/v1/patient/**").hasRole("PATIENT");
 
                     auth.anyRequest().authenticated();
@@ -117,6 +116,7 @@ public class SecurityConfig {
         config.setAllowedOrigins(origins);
         config.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
         config.setAllowedHeaders(List.of("*"));
+        config.setExposedHeaders(List.of("Content-Disposition"));
         config.setAllowCredentials(true);
         config.setMaxAge(3600L);
 

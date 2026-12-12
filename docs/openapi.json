@@ -2048,6 +2048,35 @@
         }
       }
     },
+    "/api/v1/listings/{id}" : {
+      "get" : {
+        "tags" : [ "Public Listings Search" ],
+        "summary" : "Get public listing details",
+        "description" : "Retrieve an active approved listing by ID with privacy masking on donor details",
+        "operationId" : "getPublicListing",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/MatchedListingResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/listings/search" : {
       "get" : {
         "tags" : [ "Public Listings Search" ],
@@ -2083,6 +2112,13 @@
           "schema" : {
             "type" : "string",
             "enum" : [ "TABLET", "CAPSULE", "ORAL_SOLUTION", "ORAL_GRANULES", "SC_INJECTION", "SC_PEN", "IV_INFUSION", "IV_INJECTION", "IM_INJECTION", "INHALATION", "IMPLANT" ]
+          }
+        }, {
+          "name" : "district",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
           }
         }, {
           "name" : "pageable",
@@ -4192,6 +4228,30 @@
           "patientPublicAlias" : {
             "type" : "string"
           },
+          "fileIds" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "format" : "uuid"
+            }
+          },
+          "prescriptionItems" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/PrescriptionItemResponse"
+            }
+          },
+          "prescriptionIssuedDate" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "prescriptionValidUntil" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "prescriptionUrgent" : {
+            "type" : "boolean"
+          },
           "createdAt" : {
             "type" : "string",
             "format" : "date-time"
@@ -4689,13 +4749,13 @@
       "PagePrescriptionResponse" : {
         "type" : "object",
         "properties" : {
-          "totalElements" : {
-            "type" : "integer",
-            "format" : "int64"
-          },
           "totalPages" : {
             "type" : "integer",
             "format" : "int32"
+          },
+          "totalElements" : {
+            "type" : "integer",
+            "format" : "int64"
           },
           "size" : {
             "type" : "integer",
@@ -4714,9 +4774,8 @@
           "sort" : {
             "$ref" : "#/components/schemas/SortObject"
           },
-          "numberOfElements" : {
-            "type" : "integer",
-            "format" : "int32"
+          "pageable" : {
+            "$ref" : "#/components/schemas/PageableObject"
           },
           "first" : {
             "type" : "boolean"
@@ -4724,8 +4783,9 @@
           "last" : {
             "type" : "boolean"
           },
-          "pageable" : {
-            "$ref" : "#/components/schemas/PageableObject"
+          "numberOfElements" : {
+            "type" : "integer",
+            "format" : "int32"
           },
           "empty" : {
             "type" : "boolean"
@@ -4735,18 +4795,12 @@
       "PageableObject" : {
         "type" : "object",
         "properties" : {
-          "paged" : {
-            "type" : "boolean"
-          },
           "offset" : {
             "type" : "integer",
             "format" : "int64"
           },
           "sort" : {
             "$ref" : "#/components/schemas/SortObject"
-          },
-          "unpaged" : {
-            "type" : "boolean"
           },
           "pageNumber" : {
             "type" : "integer",
@@ -4755,16 +4809,22 @@
           "pageSize" : {
             "type" : "integer",
             "format" : "int32"
+          },
+          "paged" : {
+            "type" : "boolean"
+          },
+          "unpaged" : {
+            "type" : "boolean"
           }
         }
       },
       "SortObject" : {
         "type" : "object",
         "properties" : {
-          "sorted" : {
+          "empty" : {
             "type" : "boolean"
           },
-          "empty" : {
+          "sorted" : {
             "type" : "boolean"
           },
           "unsorted" : {
@@ -5152,13 +5212,13 @@
       "PageMedicineCatalogResponse" : {
         "type" : "object",
         "properties" : {
-          "totalElements" : {
-            "type" : "integer",
-            "format" : "int64"
-          },
           "totalPages" : {
             "type" : "integer",
             "format" : "int32"
+          },
+          "totalElements" : {
+            "type" : "integer",
+            "format" : "int64"
           },
           "size" : {
             "type" : "integer",
@@ -5177,9 +5237,8 @@
           "sort" : {
             "$ref" : "#/components/schemas/SortObject"
           },
-          "numberOfElements" : {
-            "type" : "integer",
-            "format" : "int32"
+          "pageable" : {
+            "$ref" : "#/components/schemas/PageableObject"
           },
           "first" : {
             "type" : "boolean"
@@ -5187,8 +5246,9 @@
           "last" : {
             "type" : "boolean"
           },
-          "pageable" : {
-            "$ref" : "#/components/schemas/PageableObject"
+          "numberOfElements" : {
+            "type" : "integer",
+            "format" : "int32"
           },
           "empty" : {
             "type" : "boolean"

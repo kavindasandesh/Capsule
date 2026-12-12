@@ -6,6 +6,8 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.*;
 
 import java.time.Instant;
+import java.time.LocalDate;
+import java.util.List;
 import java.util.UUID;
 
 @Getter
@@ -27,11 +29,18 @@ public class DoctorConfirmationResponse {
     private Instant decidedAt;
     private String note;
 
-    // Extended clinical fields for CLAIM targets (patient alias only, zero PII)
+    // Extended clinical fields (patient alias only, zero PII)
     private String medicineName;
     private String strength;
     private Integer quantity;
     private String patientPublicAlias;
+
+    // Extended prescription review fields for PRESCRIPTION targets
+    private List<UUID> fileIds;
+    private List<PrescriptionItemResponse> prescriptionItems;
+    private LocalDate prescriptionIssuedDate;
+    private LocalDate prescriptionValidUntil;
+    private Boolean prescriptionUrgent;
 
     private Instant createdAt;
     private Instant updatedAt;

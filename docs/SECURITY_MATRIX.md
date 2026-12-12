@@ -60,19 +60,20 @@ This document is automatically verified by `AuthorizationSweepIntegrationTest` a
 | `GET` | `/api/v1/doctor/confirmations/pending` | `hasRole('DOCTOR')` | `DoctorConfirmationController.getPendingConfirmations` |
 | `POST` | `/api/v1/doctor/confirmations/{id}/confirm` | `hasRole('DOCTOR')` | `DoctorConfirmationController.confirm` |
 | `POST` | `/api/v1/doctor/confirmations/{id}/reject` | `hasRole('DOCTOR')` | `DoctorConfirmationController.reject` |
-| `GET` | `/api/v1/donor/claims` | `hasRole('DONOR')` | `DonorClaimController.getDonorClaims` |
-| `GET` | `/api/v1/donor/claims/{id}` | `hasRole('DONOR')` | `DonorClaimController.getDonorClaimById` |
+| `GET` | `/api/v1/donor/claims` | `hasAnyRole('DONOR', 'PATIENT')` | `DonorClaimController.getDonorClaims` |
+| `GET` | `/api/v1/donor/claims/{id}` | `hasAnyRole('DONOR', 'PATIENT')` | `DonorClaimController.getDonorClaimById` |
 | `GET` | `/api/v1/donor/listings` | `hasAnyRole('DONOR', 'PATIENT')` | `DonorListingController.getMyListings` |
 | `POST` | `/api/v1/donor/listings` | `hasAnyRole('DONOR', 'PATIENT')` | `DonorListingController.createListing` |
 | `GET` | `/api/v1/donor/listings/{id}` | `hasAnyRole('DONOR', 'PATIENT')` | `DonorListingController.getListingById` |
 | `PUT` | `/api/v1/donor/listings/{id}` | `hasAnyRole('DONOR', 'PATIENT')` | `DonorListingController.updateListing` |
 | `POST` | `/api/v1/donor/listings/{id}/withdraw` | `hasAnyRole('DONOR', 'PATIENT')` | `DonorListingController.withdrawListing` |
-| `GET` | `/api/v1/donor/requests` | `hasRole('DONOR')` | `DonorClaimController.getDonorRequests` |
+| `GET` | `/api/v1/donor/requests` | `hasAnyRole('DONOR', 'PATIENT')` | `DonorClaimController.getDonorRequests` |
 | `POST` | `/api/v1/files` | `isAuthenticated()` | `FileController.upload` |
 | `GET` | `/api/v1/files/mine` | `isAuthenticated()` | `FileController.getMyFiles` |
 | `GET` | `/api/v1/files/{id}` | `isAuthenticated()` | `FileController.download` |
 | `GET` | `/api/v1/health` | `permitAll()` | `HealthController.checkHealth` |
 | `GET` | `/api/v1/listings/search` | `hasAnyRole('PATIENT', 'DONOR')` | `PublicListingController.searchListings` |
+| `GET` | `/api/v1/listings/{id}` | `hasAnyRole('PATIENT', 'DONOR')` | `PublicListingController.getPublicListing` |
 | `GET` | `/api/v1/notifications` | `isAuthenticated()` | `NotificationController.getNotifications` |
 | `POST` | `/api/v1/notifications/read-all` | `isAuthenticated()` | `NotificationController.markAllAsRead` |
 | `GET` | `/api/v1/notifications/unread-count` | `isAuthenticated()` | `NotificationController.getUnreadCount` |

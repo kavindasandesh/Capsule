@@ -4,12 +4,20 @@ import com.capsule.domain.Claim;
 import com.capsule.domain.DoctorConfirmation;
 import com.capsule.domain.DoctorConfirmationStatus;
 import com.capsule.domain.DoctorConfirmationTargetType;
+import com.capsule.domain.MedicineCatalog;
+import com.capsule.domain.Prescription;
+import com.capsule.domain.PrescriptionItem;
+import com.capsule.domain.User;
 import com.capsule.dto.DoctorConfirmationResponse;
 import com.capsule.dto.PageResponse;
+import com.capsule.dto.PrescriptionItemResponse;
 import com.capsule.exception.BadRequestException;
 import com.capsule.exception.ResourceNotFoundException;
 import com.capsule.repository.ClaimRepository;
 import com.capsule.repository.DoctorConfirmationRepository;
+import com.capsule.repository.MedicineCatalogRepository;
+import com.capsule.repository.PrescriptionRepository;
+import com.capsule.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
@@ -18,6 +26,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -28,6 +37,9 @@ public class DoctorConfirmationService {
 
     private final DoctorConfirmationRepository confirmationRepository;
     private final ClaimRepository claimRepository;
+    private final PrescriptionRepository prescriptionRepository;
+    private final MedicineCatalogRepository catalogRepository;
+    private final UserRepository userRepository;
     private final NotificationService notificationService;
 
     @Transactional(readOnly = true)
@@ -135,6 +147,54 @@ public class DoctorConfirmationService {
                 builder.strength(strength);
                 builder.quantity(c.getQuantityRequested());
                 builder.patientPublicAlias(c.getPatient().getPublicAlias());
+            }
+        } else if (dc.getTargetType() == DoctorConfirmationTargetType.PRESCRIPTION) {
+            // For PRESCRIPTION targets: populate prescription files, items, dates, and patient alias ONLY (zero patient PII)
+            Optional<Prescription> rxOpt = prescriptionRepository.findById(dc.getTargetId());
+            if (rxOpt.isPresent()) {
+                Prescription rx = rxOpt.get();
+                userRepository.findById(rx.getPatientId())
+                        .map(User::getPublicAlias)
+                        .ifPresent(builder::patientPublicAlias);
+
+                builder.prescriptionIssuedDate(rx.getIssuedDate());
+                builder.prescriptionValidUntil(rx.getValidUntil());
+                builder.prescriptionUrgent(rx.isUrgent());
+
+                List<UUID> fileIds = rx.getFiles().stream()
+                        .map(pf -> pf.getFileId())
+                        .toList();
+                builder.fileIds(fileIds);
+
+                List<PrescriptionItemResponse> items = rx.getItems().stream()
+                        .map(item -> {
+                            String genericName = catalogRepository.findById(item.getCatalogId())
+                                    .map(MedicineCatalog::getDisplayName)
+                                    .orElse("Unknown Medicine");
+                            return PrescriptionItemResponse.builder()
+                                    .id(item.getId())
+                                    .catalogId(item.getCatalogId())
+                                    .genericName(genericName)
+                                    .strengthValue(item.getStrengthValue())
+                                    .strengthUnit(item.getStrengthUnit())
+                                    .strengthLabel(item.getStrengthLabel())
+                                    .dosageForm(item.getDosageForm())
+                                    .quantity(item.getQuantity())
+                                    .quantityUnit(item.getQuantityUnit())
+                                    .build();
+                        })
+                        .toList();
+                builder.prescriptionItems(items);
+
+                if (!items.isEmpty()) {
+                    PrescriptionItemResponse first = items.get(0);
+                    builder.medicineName(first.getGenericName());
+                    String strength = (first.getStrengthLabel() != null && !first.getStrengthLabel().isBlank())
+                            ? first.getStrengthLabel()
+                            : (first.getStrengthValue() != null ? first.getStrengthValue().stripTrailingZeros().toPlainString() + " " + first.getStrengthUnit() : null);
+                    builder.strength(strength);
+                    builder.quantity(first.getQuantity());
+                }
             }
         }
 

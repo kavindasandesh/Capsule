@@ -70,6 +70,7 @@ public interface ListingRepository extends JpaRepository<Listing, UUID> {
           AND (:catalogId IS NULL OR c.id = :catalogId)
           AND (:category IS NULL OR LOWER(c.category) = :category)
           AND (:dosageForm IS NULL OR l.dosageForm = :dosageForm)
+          AND (:district IS NULL OR LOWER(d.district) = :district)
           AND (:queryPattern IS NULL OR LOWER(c.genericName) LIKE :queryPattern OR LOWER(c.displayName) LIKE :queryPattern OR LOWER(c.exampleBrand) LIKE :queryPattern)
     """,
     countQuery = """
@@ -84,6 +85,7 @@ public interface ListingRepository extends JpaRepository<Listing, UUID> {
           AND (:catalogId IS NULL OR c.id = :catalogId)
           AND (:category IS NULL OR LOWER(c.category) = :category)
           AND (:dosageForm IS NULL OR l.dosageForm = :dosageForm)
+          AND (:district IS NULL OR LOWER(d.district) = :district)
           AND (:queryPattern IS NULL OR LOWER(c.genericName) LIKE :queryPattern OR LOWER(c.displayName) LIKE :queryPattern OR LOWER(c.exampleBrand) LIKE :queryPattern)
     """)
     Page<Listing> searchAvailableListings(
@@ -91,8 +93,24 @@ public interface ListingRepository extends JpaRepository<Listing, UUID> {
             @Param("catalogId") UUID catalogId,
             @Param("category") String category,
             @Param("dosageForm") DosageForm dosageForm,
+            @Param("district") String district,
             @Param("queryPattern") String queryPattern,
             Pageable pageable
+    );
+
+    @Query("""
+        SELECT l FROM Listing l
+        JOIN FETCH l.catalog c
+        JOIN FETCH l.donor d
+        WHERE l.id = :id
+          AND l.status IN ('APPROVED', 'RESERVED')
+          AND d.verificationStatus = 'APPROVED'
+          AND d.isBlocked = false
+          AND l.expiryDate > :minExpiryDate
+    """)
+    Optional<Listing> findPublicListingById(
+            @Param("id") UUID id,
+            @Param("minExpiryDate") LocalDate minExpiryDate
     );
 
     @Query("SELECT l FROM Listing l WHERE l.donor.id = :donorId AND l.status = 'APPROVED' AND l.quantityReserved = 0")
