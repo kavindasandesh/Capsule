@@ -1,7 +1,7 @@
 # ============================================================================
 # Stage 1: Build Application with Maven Wrapper
 # ============================================================================
-FROM eclipse-temurin:21-jdk AS builder
+FROM eclipse-temurin:25-jdk AS builder
 WORKDIR /workspace
 
 # Copy Maven wrapper, POM and source to build jar
@@ -14,7 +14,7 @@ RUN ./mvnw clean package -DskipTests -B
 # ============================================================================
 # Stage 2: Minimal JRE Runtime
 # ============================================================================
-FROM eclipse-temurin:21-jre
+FROM eclipse-temurin:25-jre
 WORKDIR /app
 
 # Create a non-root group and user
