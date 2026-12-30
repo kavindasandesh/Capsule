@@ -1,0 +1,8 @@
+capsule:
+  jobs:
+    enabled: false
+  rate-limit:
+    ip:
+      max-requests: 1000
+    email:
+      max-requests: 1000

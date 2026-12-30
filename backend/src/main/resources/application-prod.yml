@@ -1,0 +1,53 @@
+server:
+  port: ${PORT:8080}
+  error:
+    include-stacktrace: never
+    include-message: never
+    include-binding-errors: never
+
+spring:
+  datasource:
+    url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://${DB_HOST:postgres}:${DB_PORT:5432}/${DB_NAME:capsule}}
+    username: ${SPRING_DATASOURCE_USERNAME:${DB_USER:capsule_user}}
+    password: ${SPRING_DATASOURCE_PASSWORD:${DB_PASSWORD:capsule_pass}}
+    driver-class-name: org.postgresql.Driver
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.PostgreSQLDialect
+    show-sql: false
+  flyway:
+    enabled: true
+    baseline-on-migrate: true
+    locations: classpath:db/migration
+
+capsule:
+  docs:
+    enabled: ${CAPSULE_DOCS_ENABLED:false}
+  cors:
+    allowed-origins: ${CAPSULE_CORS_ORIGINS:}
+  rate-limit:
+    ip:
+      max-requests: ${CAPSULE_RATE_LIMIT_IP_MAX:60}
+      window-seconds: ${CAPSULE_RATE_LIMIT_IP_WINDOW:60}
+    email:
+      max-requests: ${CAPSULE_RATE_LIMIT_EMAIL_MAX:10}
+      window-seconds: ${CAPSULE_RATE_LIMIT_EMAIL_WINDOW:60}
+
+springdoc:
+  api-docs:
+    enabled: ${CAPSULE_DOCS_ENABLED:false}
+  swagger-ui:
+    enabled: ${CAPSULE_DOCS_ENABLED:false}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+
+admin:
+  email: ${ADMIN_EMAIL}
+  password: ${ADMIN_PASSWORD}

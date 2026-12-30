@@ -1,0 +1,45 @@
+# OS & Editor
+.DS_Store
+Thumbs.db
+*.log
+*.swp
+.idea/
+*.iml
+.vscode/*
+!.vscode/launch.json
+
+# Environment & Secrets
+.env
+.env.local
+.env.*.local
+*.pem
+*.key
+*.jks
+*.keystore
+
+# Java / Maven (backend/)
+backend/target/
+backend/storage/
+backend/.mvn/wrapper/maven-wrapper.jar.tmp
+
+# Flutter / Dart (mobile/, admin-web/)
+**/build/
+**/.dart_tool/
+**/.packages
+**/.flutter-plugins
+**/.flutter-plugins-dependencies
+**/pubspec.lock.bak
+**/coverage/
+**/android/.gradle/
+**/android/local.properties
+**/ios/Pods/
+**/ios/.symlinks/
+**/ios/Flutter/Flutter.framework
+**/ios/Flutter/Flutter.podspec
+
+# Python (upcoming OCR service)
+**/__pycache__/
+**/*.py[cod]
+**/.venv/
+**/venv/
+**/.pytest_cache/

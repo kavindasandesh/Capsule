@@ -1,0 +1,5623 @@
+{
+  "openapi" : "3.0.1",
+  "info" : {
+    "title" : "CAPSULE REST API",
+    "description" : "Backend REST API for CAPSULE - Sri Lanka Medicine Sharing Platform",
+    "contact" : {
+      "name" : "CAPSULE Engineering Team",
+      "email" : "engineering@capsule.lk"
+    },
+    "license" : {
+      "name" : "Proprietary"
+    },
+    "version" : "1.0.0"
+  },
+  "servers" : [ {
+    "url" : "http://localhost",
+    "description" : "Generated server url"
+  } ],
+  "security" : [ {
+    "bearerAuth" : [ ]
+  } ],
+  "tags" : [ {
+    "name" : "Donor Requests & Claims",
+    "description" : "Endpoints for donors to review claim requests against their listings with patient privacy protection and confirm handovers"
+  }, {
+    "name" : "Patient Smart Matching",
+    "description" : "Endpoints for finding and ranking available medicine listing matches for verified patient prescriptions"
+  }, {
+    "name" : "Users",
+    "description" : "User profile and account operations"
+  }, {
+    "name" : "Notifications",
+    "description" : "Endpoints for retrieving, managing, and reading user notifications"
+  }, {
+    "name" : "Admin User Reports",
+    "description" : "Endpoints for administrators to review and resolve user reports"
+  }, {
+    "name" : "Medicine Catalog",
+    "description" : "Public catalog browse and search for authenticated users"
+  }, {
+    "name" : "Public Listings Search",
+    "description" : "Public search endpoints for approved patients and donors to explore available medicine listings"
+  }, {
+    "name" : "User Reports",
+    "description" : "Endpoints for reporting suspicious listings or counterparties"
+  }, {
+    "name" : "Admin Verification & Queues",
+    "description" : "Endpoints for administrator verification of users, prescriptions, listings, and audit trails"
+  }, {
+    "name" : "Doctor Confirmations",
+    "description" : "Endpoints for doctors to view and confirm or reject medical confirmation requests"
+  }, {
+    "name" : "Device Tokens",
+    "description" : "Endpoints for registering and unregistering mobile push notification device tokens"
+  }, {
+    "name" : "Admin Medicine Catalog",
+    "description" : "Administrative medicine catalog management"
+  }, {
+    "name" : "Patient Claims",
+    "description" : "Endpoints for patients to claim medicine listings, track statuses, confirm receipt, and report issues"
+  }, {
+    "name" : "Claims Common Handover",
+    "description" : "Endpoints for patients and donors to confirm handover and report issues on active claims"
+  }, {
+    "name" : "Donor Listings",
+    "description" : "Endpoints for donors and verified patients to create and manage medicine listings"
+  }, {
+    "name" : "Files",
+    "description" : "Encrypted file upload and download"
+  }, {
+    "name" : "Admin Claims Management",
+    "description" : "Endpoints for administrators to review, approve/reject claims, arrange handovers, and request clinical reviews"
+  }, {
+    "name" : "Authentication",
+    "description" : "User registration, authentication, token refresh, and session management"
+  }, {
+    "name" : "Admin Summary Reports",
+    "description" : "Endpoints for administrators to generate system-wide aggregate summary reports"
+  }, {
+    "name" : "Health",
+    "description" : "System health check endpoint"
+  }, {
+    "name" : "Patient Prescriptions",
+    "description" : "Prescription upload and management by patient"
+  } ],
+  "paths" : {
+    "/api/v1/users/me/profile" : {
+      "put" : {
+        "tags" : [ "Users" ],
+        "summary" : "Update user profile",
+        "description" : "Updates phone, district, and coordinates for the currently authenticated user",
+        "operationId" : "updateProfile",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/UpdateProfileRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "User profile updated successfully",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/UserResponse"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Validation error for input data",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/UserResponse"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Unauthenticated",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/UserResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/donor/listings/{id}" : {
+      "get" : {
+        "tags" : [ "Donor Listings" ],
+        "summary" : "Get my listing detail",
+        "description" : "Retrieve detailed information of a specific listing owned by the authenticated donor",
+        "operationId" : "getListingById",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ListingResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put" : {
+        "tags" : [ "Donor Listings" ],
+        "summary" : "Update listing",
+        "description" : "Update non-critical details (price note, packaging, storage note) of a PENDING or APPROVED listing",
+        "operationId" : "updateListing",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/UpdateListingRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ListingResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/catalog/{id}" : {
+      "put" : {
+        "tags" : [ "Admin Medicine Catalog" ],
+        "summary" : "Update an existing catalog entry",
+        "operationId" : "update",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/MedicineCatalogRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/MedicineCatalogResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/users/me/resubmit" : {
+      "post" : {
+        "tags" : [ "Users" ],
+        "summary" : "Resubmit for verification",
+        "description" : "Allows a rejected user to resubmit their profile for verification after uploading a new NIC document",
+        "operationId" : "resubmitVerification",
+        "responses" : {
+          "200" : {
+            "description" : "User verification resubmitted successfully and transitioned to PENDING",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/UserResponse"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Not in REJECTED status, max resubmissions reached, or no new NIC file uploaded",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/UserResponse"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Unauthenticated",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/UserResponse"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Blocked user cannot resubmit",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/UserResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/reports" : {
+      "post" : {
+        "tags" : [ "User Reports" ],
+        "summary" : "Submit a user report",
+        "description" : "Report a suspicious medicine listing or counterparty in a claim",
+        "operationId" : "createReport",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/CreateReportRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/UserReportResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/patient/prescriptions" : {
+      "get" : {
+        "tags" : [ "Patient Prescriptions" ],
+        "summary" : "List patient's prescriptions (paginated)",
+        "operationId" : "getMyPrescriptions",
+        "parameters" : [ {
+          "name" : "pageable",
+          "in" : "query",
+          "required" : true,
+          "schema" : {
+            "$ref" : "#/components/schemas/Pageable"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PagePrescriptionResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post" : {
+        "tags" : [ "Patient Prescriptions" ],
+        "summary" : "Submit a new prescription",
+        "description" : "Patients (PENDING or APPROVED) submit their prescription details and attach uploaded files.",
+        "operationId" : "createPrescription",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/CreatePrescriptionRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PrescriptionResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/patient/claims" : {
+      "get" : {
+        "tags" : [ "Patient Claims" ],
+        "summary" : "List my claims",
+        "description" : "Retrieve paginated list of claims submitted by the current patient",
+        "operationId" : "getMyClaims",
+        "parameters" : [ {
+          "name" : "pageable",
+          "in" : "query",
+          "required" : true,
+          "schema" : {
+            "$ref" : "#/components/schemas/Pageable"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PageResponseClaimResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post" : {
+        "tags" : [ "Patient Claims" ],
+        "summary" : "Submit a medicine claim",
+        "description" : "Create a new claim against an available listing for an approved prescription item",
+        "operationId" : "createClaim",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/CreateClaimRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ClaimResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/patient/claims/{id}/cancel" : {
+      "post" : {
+        "tags" : [ "Patient Claims" ],
+        "summary" : "Cancel a claim",
+        "description" : "Cancel a pending or approved claim before handover completion",
+        "operationId" : "cancelClaim",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/CancelClaimRequest"
+              }
+            }
+          }
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ClaimResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/notifications/{id}/read" : {
+      "post" : {
+        "tags" : [ "Notifications" ],
+        "summary" : "Mark notification as read",
+        "description" : "Mark a specific notification as read (owner only)",
+        "operationId" : "markAsRead",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/NotificationResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/notifications/read-all" : {
+      "post" : {
+        "tags" : [ "Notifications" ],
+        "summary" : "Mark all notifications as read",
+        "description" : "Mark all unread notifications for current user as read",
+        "operationId" : "markAllAsRead",
+        "responses" : {
+          "200" : {
+            "description" : "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/files" : {
+      "post" : {
+        "tags" : [ "Files" ],
+        "summary" : "Upload a file",
+        "description" : "Upload JPEG, PNG, or PDF. Max 10 MB. Purpose must match your role.",
+        "operationId" : "upload",
+        "parameters" : [ {
+          "name" : "purpose",
+          "in" : "query",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "NIC", "PRESCRIPTION", "MEDICINE_PHOTO", "PHARMACY_LICENSE" ]
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "multipart/form-data" : {
+              "schema" : {
+                "required" : [ "file" ],
+                "type" : "object",
+                "properties" : {
+                  "file" : {
+                    "type" : "string",
+                    "format" : "binary"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/FileUploadResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/donor/listings" : {
+      "get" : {
+        "tags" : [ "Donor Listings" ],
+        "summary" : "Get my listings",
+        "description" : "Retrieve paginated listings created by the authenticated donor",
+        "operationId" : "getMyListings",
+        "parameters" : [ {
+          "name" : "status",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "PENDING", "APPROVED", "REJECTED", "WITHDRAWN", "RESERVED", "COMPLETED", "EXPIRED" ]
+          }
+        }, {
+          "name" : "pageable",
+          "in" : "query",
+          "required" : true,
+          "schema" : {
+            "$ref" : "#/components/schemas/Pageable"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PageResponseListingResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post" : {
+        "tags" : [ "Donor Listings" ],
+        "summary" : "Create medicine listing",
+        "description" : "Submit a new medicine listing with photos and handling-class verification",
+        "operationId" : "createListing",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/CreateListingRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ListingResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/donor/listings/{id}/withdraw" : {
+      "post" : {
+        "tags" : [ "Donor Listings" ],
+        "summary" : "Withdraw listing",
+        "description" : "Withdraw listing. Refused with 409 if active claims have reserved quantity",
+        "operationId" : "withdrawListing",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ListingResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/doctor/confirmations/{id}/reject" : {
+      "post" : {
+        "tags" : [ "Doctor Confirmations" ],
+        "summary" : "Reject request",
+        "description" : "Reject confirmation request with an explanatory note",
+        "operationId" : "reject",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/DoctorDecisionRequest"
+              }
+            }
+          }
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/DoctorConfirmationResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/doctor/confirmations/{id}/confirm" : {
+      "post" : {
+        "tags" : [ "Doctor Confirmations" ],
+        "summary" : "Confirm request",
+        "description" : "Confirm medical validity of the requested prescription or claim",
+        "operationId" : "confirm",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/DoctorDecisionRequest"
+              }
+            }
+          }
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/DoctorConfirmationResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/devices" : {
+      "post" : {
+        "tags" : [ "Device Tokens" ],
+        "summary" : "Register device token",
+        "description" : "Upsert a device token for push notification delivery",
+        "operationId" : "registerDevice",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/RegisterDeviceTokenRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "object",
+                  "additionalProperties" : {
+                    "type" : "string"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/claims/{id}/report-issue" : {
+      "post" : {
+        "tags" : [ "Claims Common Handover" ],
+        "summary" : "Report issue (patient or donor)",
+        "description" : "Report an issue encountered with an approved or arranged claim",
+        "operationId" : "reportIssue",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ReportIssueRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ClaimResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/claims/{id}/confirm-handover" : {
+      "post" : {
+        "tags" : [ "Claims Common Handover" ],
+        "summary" : "Confirm handover (patient or donor)",
+        "description" : "Either party confirms physical handover; completes claim when both have confirmed",
+        "operationId" : "confirmHandover",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ClaimResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/register" : {
+      "post" : {
+        "tags" : [ "Authentication" ],
+        "summary" : "Register user",
+        "description" : "Self-register as PATIENT, DONOR (INDIVIDUAL or PHARMACY), or DOCTOR",
+        "operationId" : "register",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/RegisterRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "description" : "User successfully registered",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/UserResponse"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Validation error or invalid role request",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409" : {
+            "description" : "Email or NIC already registered",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/refresh" : {
+      "post" : {
+        "tags" : [ "Authentication" ],
+        "summary" : "Refresh access token",
+        "description" : "Submit a valid refresh token to receive a new access token and rotated refresh token",
+        "operationId" : "refreshToken",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/RefreshTokenRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "Token refreshed successfully",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AuthResponse"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Invalid, expired, or revoked refresh token",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AuthResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/logout" : {
+      "post" : {
+        "tags" : [ "Authentication" ],
+        "summary" : "Logout",
+        "description" : "Invalidate and revoke the provided refresh token",
+        "operationId" : "logout",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/RefreshTokenRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "Successfully logged out",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "object",
+                  "additionalProperties" : {
+                    "type" : "string"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/login" : {
+      "post" : {
+        "tags" : [ "Authentication" ],
+        "summary" : "Login",
+        "description" : "Authenticate with email and password to receive JWT access and refresh tokens",
+        "operationId" : "login",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/LoginRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "Authentication successful",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AuthResponse"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Invalid email or password (uniform response for unknown user, bad password, or locked account)",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AuthResponse"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Account is blocked",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AuthResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/users/{id}/unblock" : {
+      "post" : {
+        "tags" : [ "Admin Verification & Queues" ],
+        "summary" : "Unblock user",
+        "description" : "Unblock a previously blocked user account",
+        "operationId" : "unblockUser",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/UserAdminResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/users/{id}/reject" : {
+      "post" : {
+        "tags" : [ "Admin Verification & Queues" ],
+        "summary" : "Reject user",
+        "description" : "Reject a user registration with a mandatory reason; automatically audits the action",
+        "operationId" : "rejectUser",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ReasonRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/UserAdminResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/users/{id}/block" : {
+      "post" : {
+        "tags" : [ "Admin Verification & Queues" ],
+        "summary" : "Block user",
+        "description" : "Block a user account and immediately revoke all active refresh tokens",
+        "operationId" : "blockUser",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ReasonRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/UserAdminResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/users/{id}/approve" : {
+      "post" : {
+        "tags" : [ "Admin Verification & Queues" ],
+        "summary" : "Approve user",
+        "description" : "Approve a user registration; automatically audits the action",
+        "operationId" : "approveUser",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/UserAdminResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/user-reports/{id}/start-review" : {
+      "post" : {
+        "tags" : [ "Admin User Reports" ],
+        "summary" : "Start review of report",
+        "description" : "Transition report from OPEN to REVIEWED status",
+        "operationId" : "startReview",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AdminReportResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/user-reports/{id}/resolve" : {
+      "post" : {
+        "tags" : [ "Admin User Reports" ],
+        "summary" : "Resolve report",
+        "description" : "Resolve a report with actions: DISMISS, RESOLVE_NO_ACTION, BLOCK_USER, or REJECT_LISTING",
+        "operationId" : "resolveReport",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ResolveReportRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AdminReportResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/prescriptions/{id}/request-doctor-confirmation" : {
+      "post" : {
+        "tags" : [ "Admin Verification & Queues" ],
+        "summary" : "Request doctor confirmation",
+        "description" : "Dispatch prescription verification request to a designated doctor",
+        "operationId" : "requestDoctorConfirmation",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/RequestDoctorConfirmationRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/DoctorConfirmationResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/prescriptions/{id}/reject" : {
+      "post" : {
+        "tags" : [ "Admin Verification & Queues" ],
+        "summary" : "Reject prescription",
+        "description" : "Reject a pending prescription with a mandatory reason; automatically audits the action",
+        "operationId" : "rejectPrescription",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ReasonRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PrescriptionResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/prescriptions/{id}/approve" : {
+      "post" : {
+        "tags" : [ "Admin Verification & Queues" ],
+        "summary" : "Approve prescription",
+        "description" : "Approve a pending prescription; automatically audits the action",
+        "operationId" : "approvePrescription",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PrescriptionResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/listings/{id}/verify-special-risk" : {
+      "post" : {
+        "tags" : [ "Admin Verification & Queues" ],
+        "summary" : "Verify special-risk (Class D)",
+        "description" : "Set special-risk verified flag required before Class D listing approval",
+        "operationId" : "verifySpecialRisk",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ListingResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/listings/{id}/reject" : {
+      "post" : {
+        "tags" : [ "Admin Verification & Queues" ],
+        "summary" : "Reject listing",
+        "description" : "Reject a listing with a mandatory reason; automatically audits the action",
+        "operationId" : "rejectListing",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ReasonRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ListingResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/listings/{id}/approve" : {
+      "post" : {
+        "tags" : [ "Admin Verification & Queues" ],
+        "summary" : "Approve listing",
+        "description" : "Approve a listing. Class D listings require prior special-risk verification",
+        "operationId" : "approveListing",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ListingResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/claims/{id}/resolve-issue" : {
+      "post" : {
+        "tags" : [ "Admin Claims Management" ],
+        "summary" : "Resolve reported issue",
+        "description" : "Admin resolves an issue on a claim by cancelling or resuming handover",
+        "operationId" : "resolveIssue",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ResolveIssueRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ClaimResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/claims/{id}/request-doctor-confirmation" : {
+      "post" : {
+        "tags" : [ "Admin Claims Management" ],
+        "summary" : "Request doctor confirmation for claim",
+        "description" : "Route a claim (e.g. Class D medicine) to a verified doctor for clinical review",
+        "operationId" : "requestDoctorConfirmation_1",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/RequestDoctorConfirmationRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/DoctorConfirmationResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/claims/{id}/reject" : {
+      "post" : {
+        "tags" : [ "Admin Claims Management" ],
+        "summary" : "Reject claim",
+        "description" : "Reject a claim with a mandatory reason; releases any reserved inventory",
+        "operationId" : "rejectClaim",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ReasonRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ClaimResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/claims/{id}/arrange-handover" : {
+      "post" : {
+        "tags" : [ "Admin Claims Management" ],
+        "summary" : "Arrange medicine handover",
+        "description" : "Transition claim to HANDOVER_ARRANGED and record instructions for donor and patient",
+        "operationId" : "arrangeHandover",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ArrangeHandoverRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ClaimResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/claims/{id}/approve" : {
+      "post" : {
+        "tags" : [ "Admin Claims Management" ],
+        "summary" : "Approve claim",
+        "description" : "Approve a claim, reserving listing inventory under pessimistic lock",
+        "operationId" : "approveClaim",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ReasonRequest"
+              }
+            }
+          }
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ClaimResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/catalog" : {
+      "post" : {
+        "tags" : [ "Admin Medicine Catalog" ],
+        "summary" : "Create a new catalog entry",
+        "operationId" : "create",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/MedicineCatalogRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/MedicineCatalogResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/catalog/{id}/dosage-forms" : {
+      "post" : {
+        "tags" : [ "Admin Medicine Catalog" ],
+        "summary" : "Add an allowed dosage form to a catalog entry",
+        "operationId" : "addDosageForm",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "name" : "dosageForm",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "TABLET", "CAPSULE", "ORAL_SOLUTION", "ORAL_GRANULES", "SC_INJECTION", "SC_PEN", "IV_INFUSION", "IV_INJECTION", "IM_INJECTION", "INHALATION", "IMPLANT" ]
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "type" : "object",
+                "additionalProperties" : {
+                  "type" : "string"
+                }
+              }
+            }
+          }
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/MedicineCatalogResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/catalog/{id}/active" : {
+      "patch" : {
+        "tags" : [ "Admin Medicine Catalog" ],
+        "summary" : "Activate or deactivate a catalog entry (no hard delete)",
+        "operationId" : "setActive",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "type" : "object",
+                "additionalProperties" : {
+                  "type" : "boolean"
+                }
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/MedicineCatalogResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/users/me" : {
+      "get" : {
+        "tags" : [ "Users" ],
+        "summary" : "Get current user profile",
+        "description" : "Returns the profile of the currently authenticated user",
+        "operationId" : "getCurrentUser",
+        "responses" : {
+          "200" : {
+            "description" : "User profile retrieved successfully",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/UserResponse"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Unauthenticated",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/UserResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/test-security/patient-test" : {
+      "get" : {
+        "tags" : [ "test-security-controller" ],
+        "operationId" : "patientOnly",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "object",
+                  "additionalProperties" : {
+                    "type" : "string"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/test-security/forced-error" : {
+      "get" : {
+        "tags" : [ "test-security-controller" ],
+        "operationId" : "forcedError",
+        "responses" : {
+          "200" : {
+            "description" : "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/test-security/donor-test" : {
+      "get" : {
+        "tags" : [ "test-security-controller" ],
+        "operationId" : "donorOnly",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "object",
+                  "additionalProperties" : {
+                    "type" : "string"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/test-security/doctor-test" : {
+      "get" : {
+        "tags" : [ "test-security-controller" ],
+        "operationId" : "doctorOnly",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "object",
+                  "additionalProperties" : {
+                    "type" : "string"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/test-security/approved-test" : {
+      "get" : {
+        "tags" : [ "test-security-controller" ],
+        "operationId" : "approvedOnly",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "object",
+                  "additionalProperties" : {
+                    "type" : "string"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/test-security/admin-test" : {
+      "get" : {
+        "tags" : [ "test-security-controller" ],
+        "operationId" : "adminOnly",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "object",
+                  "additionalProperties" : {
+                    "type" : "string"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/reports/mine" : {
+      "get" : {
+        "tags" : [ "User Reports" ],
+        "summary" : "List own reports",
+        "description" : "Retrieve reports submitted by the authenticated user with status only",
+        "operationId" : "getMyReports",
+        "parameters" : [ {
+          "name" : "pageable",
+          "in" : "query",
+          "required" : true,
+          "schema" : {
+            "$ref" : "#/components/schemas/Pageable"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PageResponseUserReportResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/patient/prescriptions/{prescriptionId}/items/{itemId}/matches" : {
+      "get" : {
+        "tags" : [ "Patient Smart Matching" ],
+        "summary" : "Find matches for prescription item",
+        "description" : "Find and rank available donor listings matching the specified prescription item by coverage, distance, and expiry date",
+        "operationId" : "getMatchesForItem",
+        "parameters" : [ {
+          "name" : "prescriptionId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "name" : "itemId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/MatchedListingResponse"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/patient/prescriptions/{id}" : {
+      "get" : {
+        "tags" : [ "Patient Prescriptions" ],
+        "summary" : "Get a specific prescription by ID (own only, otherwise 404)",
+        "operationId" : "getMyPrescriptionById",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PrescriptionResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/patient/claims/{id}" : {
+      "get" : {
+        "tags" : [ "Patient Claims" ],
+        "summary" : "Get claim details",
+        "description" : "Retrieve full details for a specific claim owned by the patient",
+        "operationId" : "getClaimById",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ClaimResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/notifications" : {
+      "get" : {
+        "tags" : [ "Notifications" ],
+        "summary" : "Get user notifications",
+        "description" : "Retrieve paginated notifications for current user with optional unread filter",
+        "operationId" : "getNotifications",
+        "parameters" : [ {
+          "name" : "unreadOnly",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "boolean",
+            "default" : false
+          }
+        }, {
+          "name" : "pageable",
+          "in" : "query",
+          "required" : true,
+          "schema" : {
+            "$ref" : "#/components/schemas/Pageable"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PageResponseNotificationResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/notifications/unread-count" : {
+      "get" : {
+        "tags" : [ "Notifications" ],
+        "summary" : "Get unread count",
+        "description" : "Get number of unread notifications for current user",
+        "operationId" : "getUnreadCount",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "object",
+                  "additionalProperties" : {
+                    "type" : "integer",
+                    "format" : "int64"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/listings/{id}" : {
+      "get" : {
+        "tags" : [ "Public Listings Search" ],
+        "summary" : "Get public listing details",
+        "description" : "Retrieve an active approved listing by ID with privacy masking on donor details",
+        "operationId" : "getPublicListing",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/MatchedListingResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/listings/search" : {
+      "get" : {
+        "tags" : [ "Public Listings Search" ],
+        "summary" : "Search available medicine listings",
+        "description" : "Search active approved listings with privacy masking on donor details",
+        "operationId" : "searchListings",
+        "parameters" : [ {
+          "name" : "q",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "catalogId",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "name" : "category",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "dosageForm",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "TABLET", "CAPSULE", "ORAL_SOLUTION", "ORAL_GRANULES", "SC_INJECTION", "SC_PEN", "IV_INFUSION", "IV_INJECTION", "IM_INJECTION", "INHALATION", "IMPLANT" ]
+          }
+        }, {
+          "name" : "district",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "pageable",
+          "in" : "query",
+          "required" : true,
+          "schema" : {
+            "$ref" : "#/components/schemas/Pageable"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PageResponseMatchedListingResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/health" : {
+      "get" : {
+        "tags" : [ "Health" ],
+        "summary" : "Health check",
+        "description" : "Returns 200 OK and system status when the service is healthy",
+        "operationId" : "checkHealth",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/HealthResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/files/{id}" : {
+      "get" : {
+        "tags" : [ "Files" ],
+        "summary" : "Download a file",
+        "description" : "Owner and ADMIN only. All others receive 404.",
+        "operationId" : "download",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "string",
+                  "format" : "byte"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/files/mine" : {
+      "get" : {
+        "tags" : [ "Files" ],
+        "summary" : "List current user's files",
+        "description" : "Retrieve list of files uploaded by the authenticated user, optionally filtered by purpose",
+        "operationId" : "getMyFiles",
+        "parameters" : [ {
+          "name" : "purpose",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "NIC", "PRESCRIPTION", "MEDICINE_PHOTO", "PHARMACY_LICENSE" ]
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/FileUploadResponse"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/donor/requests" : {
+      "get" : {
+        "tags" : [ "Donor Requests & Claims" ],
+        "summary" : "Get incoming claim requests",
+        "description" : "Retrieve incoming requests on donor's listings (urgent first, patient masked as alias only)",
+        "operationId" : "getDonorRequests",
+        "parameters" : [ {
+          "name" : "pageable",
+          "in" : "query",
+          "required" : true,
+          "schema" : {
+            "$ref" : "#/components/schemas/Pageable"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PageResponseDonorClaimResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/donor/claims" : {
+      "get" : {
+        "tags" : [ "Donor Requests & Claims" ],
+        "summary" : "List claims on my listings",
+        "description" : "Retrieve claims made on donor's listings with patient identity masked (public alias only)",
+        "operationId" : "getDonorClaims",
+        "parameters" : [ {
+          "name" : "pageable",
+          "in" : "query",
+          "required" : true,
+          "schema" : {
+            "$ref" : "#/components/schemas/Pageable"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PageResponseDonorClaimResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/donor/claims/{id}" : {
+      "get" : {
+        "tags" : [ "Donor Requests & Claims" ],
+        "summary" : "Get claim detail",
+        "description" : "Retrieve claim detail with patient identity masked",
+        "operationId" : "getDonorClaimById",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/DonorClaimResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/doctor/confirmations" : {
+      "get" : {
+        "tags" : [ "Doctor Confirmations" ],
+        "summary" : "List confirmations",
+        "description" : "Retrieve paginated list of all confirmation requests assigned to the authenticated doctor",
+        "operationId" : "getConfirmations",
+        "parameters" : [ {
+          "name" : "status",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "PENDING", "CONFIRMED", "REJECTED" ]
+          }
+        }, {
+          "name" : "pageable",
+          "in" : "query",
+          "required" : true,
+          "schema" : {
+            "$ref" : "#/components/schemas/Pageable"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PageResponseDoctorConfirmationResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/doctor/confirmations/pending" : {
+      "get" : {
+        "tags" : [ "Doctor Confirmations" ],
+        "summary" : "Get pending confirmations",
+        "description" : "Retrieve paginated list of pending confirmation requests assigned to the authenticated doctor",
+        "operationId" : "getPendingConfirmations",
+        "parameters" : [ {
+          "name" : "pageable",
+          "in" : "query",
+          "required" : true,
+          "schema" : {
+            "$ref" : "#/components/schemas/Pageable"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PageResponseDoctorConfirmationResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/catalog" : {
+      "get" : {
+        "tags" : [ "Medicine Catalog" ],
+        "summary" : "Search and filter medicine catalog",
+        "description" : "Paginated list of active medicines with search query and category/class/form filters",
+        "operationId" : "searchCatalog",
+        "parameters" : [ {
+          "name" : "q",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "category",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "handling_class",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "handlingClass",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "dosage_form",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "TABLET", "CAPSULE", "ORAL_SOLUTION", "ORAL_GRANULES", "SC_INJECTION", "SC_PEN", "IV_INFUSION", "IV_INJECTION", "IM_INJECTION", "INHALATION", "IMPLANT" ]
+          }
+        }, {
+          "name" : "dosageForm",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "TABLET", "CAPSULE", "ORAL_SOLUTION", "ORAL_GRANULES", "SC_INJECTION", "SC_PEN", "IV_INFUSION", "IV_INJECTION", "IM_INJECTION", "INHALATION", "IMPLANT" ]
+          }
+        }, {
+          "name" : "pageable",
+          "in" : "query",
+          "required" : true,
+          "schema" : {
+            "$ref" : "#/components/schemas/Pageable"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PageMedicineCatalogResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/catalog/{id}" : {
+      "get" : {
+        "tags" : [ "Medicine Catalog" ],
+        "summary" : "Get medicine catalog entry by ID",
+        "operationId" : "getById",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/MedicineCatalogResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/users" : {
+      "get" : {
+        "tags" : [ "Admin Verification & Queues" ],
+        "summary" : "List users",
+        "description" : "Retrieve paginated list of users filterable by verification status and role",
+        "operationId" : "getUsers",
+        "parameters" : [ {
+          "name" : "status",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "PENDING", "APPROVED", "REJECTED" ]
+          }
+        }, {
+          "name" : "role",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "PATIENT", "DONOR", "DOCTOR", "ADMIN" ]
+          }
+        }, {
+          "name" : "pageable",
+          "in" : "query",
+          "required" : true,
+          "schema" : {
+            "$ref" : "#/components/schemas/Pageable"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PageResponseUserAdminResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/users/{id}" : {
+      "get" : {
+        "tags" : [ "Admin Verification & Queues" ],
+        "summary" : "Get user details",
+        "description" : "Retrieve comprehensive user administrative details",
+        "operationId" : "getUserDetail",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/UserAdminResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/users/{id}/files" : {
+      "get" : {
+        "tags" : [ "Admin Verification & Queues" ],
+        "summary" : "Get user verification files",
+        "description" : "Retrieve list of verification files uploaded by user",
+        "operationId" : "getUserFiles",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/FileUploadResponse"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/users/pending" : {
+      "get" : {
+        "tags" : [ "Admin Verification & Queues" ],
+        "summary" : "Get pending users queue",
+        "description" : "Retrieve paginated list of users pending administrative verification",
+        "operationId" : "getPendingUsers",
+        "parameters" : [ {
+          "name" : "pageable",
+          "in" : "query",
+          "required" : true,
+          "schema" : {
+            "$ref" : "#/components/schemas/Pageable"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PageResponseUserAdminResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/user-reports" : {
+      "get" : {
+        "tags" : [ "Admin User Reports" ],
+        "summary" : "List user reports",
+        "description" : "Retrieve paginated list of user reports filterable by status and type (OPEN first, then oldest)",
+        "operationId" : "getReports",
+        "parameters" : [ {
+          "name" : "status",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "OPEN", "REVIEWED", "RESOLVED", "DISMISSED" ]
+          }
+        }, {
+          "name" : "type",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "SUSPICIOUS_LISTING", "SUSPICIOUS_USER" ]
+          }
+        }, {
+          "name" : "pageable",
+          "in" : "query",
+          "required" : true,
+          "schema" : {
+            "$ref" : "#/components/schemas/Pageable"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PageResponseAdminReportResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/user-reports/{id}" : {
+      "get" : {
+        "tags" : [ "Admin User Reports" ],
+        "summary" : "Get report detail",
+        "description" : "Retrieve comprehensive details for a user report including parties and context",
+        "operationId" : "getReportDetail",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AdminReportResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/reports/verifications-summary" : {
+      "get" : {
+        "tags" : [ "Admin Summary Reports" ],
+        "summary" : "Verifications summary report",
+        "description" : "Aggregate statistics on users, prescriptions, and listings verifications",
+        "operationId" : "getVerificationsSummary",
+        "parameters" : [ {
+          "name" : "dateFrom",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "date"
+          }
+        }, {
+          "name" : "dateTo",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "date"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/VerificationsSummaryReport"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/reports/user-reports-summary" : {
+      "get" : {
+        "tags" : [ "Admin Summary Reports" ],
+        "summary" : "User reports summary report",
+        "description" : "Aggregate statistics on suspicious user/listing reports and resolution performance",
+        "operationId" : "getUserReportsSummary",
+        "parameters" : [ {
+          "name" : "dateFrom",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "date"
+          }
+        }, {
+          "name" : "dateTo",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "date"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/UserReportsSummaryReport"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/reports/listings-summary" : {
+      "get" : {
+        "tags" : [ "Admin Summary Reports" ],
+        "summary" : "Listings summary report",
+        "description" : "Aggregate statistics on medicine listings status, handling classes, and upcoming expiries",
+        "operationId" : "getListingsSummary",
+        "parameters" : [ {
+          "name" : "dateFrom",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "date"
+          }
+        }, {
+          "name" : "dateTo",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "date"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ListingsSummaryReport"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/reports/handovers-summary" : {
+      "get" : {
+        "tags" : [ "Admin Summary Reports" ],
+        "summary" : "Handovers summary report",
+        "description" : "Aggregate statistics on medicine claims, completed handovers, categories, and stuck claims",
+        "operationId" : "getHandoversSummary",
+        "parameters" : [ {
+          "name" : "dateFrom",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "date"
+          }
+        }, {
+          "name" : "dateTo",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "date"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/HandoversSummaryReport"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/prescriptions" : {
+      "get" : {
+        "tags" : [ "Admin Verification & Queues" ],
+        "summary" : "List prescriptions",
+        "description" : "Retrieve paginated list of prescriptions filterable by status",
+        "operationId" : "getPrescriptions",
+        "parameters" : [ {
+          "name" : "status",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "pageable",
+          "in" : "query",
+          "required" : true,
+          "schema" : {
+            "$ref" : "#/components/schemas/Pageable"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PageResponsePrescriptionResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/prescriptions/{id}" : {
+      "get" : {
+        "tags" : [ "Admin Verification & Queues" ],
+        "summary" : "Get prescription details",
+        "description" : "Retrieve full prescription details including items and file references",
+        "operationId" : "getPrescriptionDetail",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PrescriptionResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/prescriptions/pending" : {
+      "get" : {
+        "tags" : [ "Admin Verification & Queues" ],
+        "summary" : "Get pending prescriptions queue",
+        "description" : "Retrieve paginated list of prescriptions awaiting verification",
+        "operationId" : "getPendingPrescriptions",
+        "parameters" : [ {
+          "name" : "pageable",
+          "in" : "query",
+          "required" : true,
+          "schema" : {
+            "$ref" : "#/components/schemas/Pageable"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PageResponsePrescriptionResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/listings" : {
+      "get" : {
+        "tags" : [ "Admin Verification & Queues" ],
+        "summary" : "List listings",
+        "description" : "Retrieve paginated list of listings filterable by status",
+        "operationId" : "getListings",
+        "parameters" : [ {
+          "name" : "status",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "PENDING", "APPROVED", "REJECTED", "WITHDRAWN", "RESERVED", "COMPLETED", "EXPIRED" ]
+          }
+        }, {
+          "name" : "pageable",
+          "in" : "query",
+          "required" : true,
+          "schema" : {
+            "$ref" : "#/components/schemas/Pageable"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PageResponseListingResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/listings/{id}" : {
+      "get" : {
+        "tags" : [ "Admin Verification & Queues" ],
+        "summary" : "Get listing details",
+        "description" : "Retrieve detailed listing information including photos and catalog attributes",
+        "operationId" : "getListingDetail",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ListingResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/listings/pending" : {
+      "get" : {
+        "tags" : [ "Admin Verification & Queues" ],
+        "summary" : "Get pending listings queue",
+        "description" : "Retrieve paginated list of listings awaiting verification",
+        "operationId" : "getPendingListings",
+        "parameters" : [ {
+          "name" : "pageable",
+          "in" : "query",
+          "required" : true,
+          "schema" : {
+            "$ref" : "#/components/schemas/Pageable"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PageResponseListingResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/claims" : {
+      "get" : {
+        "tags" : [ "Admin Claims Management" ],
+        "summary" : "List all claims",
+        "description" : "Retrieve paginated list of claims filterable by status and urgency (ordered urgent first, then oldest)",
+        "operationId" : "getClaims",
+        "parameters" : [ {
+          "name" : "status",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "REQUESTED", "ADMIN_APPROVED", "ADMIN_REJECTED", "HANDOVER_ARRANGED", "COMPLETED", "CANCELLED", "ISSUE_REPORTED" ]
+          }
+        }, {
+          "name" : "urgent",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "boolean"
+          }
+        }, {
+          "name" : "pageable",
+          "in" : "query",
+          "required" : true,
+          "schema" : {
+            "$ref" : "#/components/schemas/Pageable"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PageResponseClaimResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/claims/{id}" : {
+      "get" : {
+        "tags" : [ "Admin Claims Management" ],
+        "summary" : "Get claim details",
+        "description" : "Retrieve comprehensive details for a specific claim including both sides",
+        "operationId" : "getClaimDetail",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ClaimResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/claims/pending" : {
+      "get" : {
+        "tags" : [ "Admin Claims Management" ],
+        "summary" : "Get pending claims queue",
+        "description" : "Retrieve paginated list of claims awaiting administrative review (urgent first, then oldest)",
+        "operationId" : "getPendingClaims",
+        "parameters" : [ {
+          "name" : "pageable",
+          "in" : "query",
+          "required" : true,
+          "schema" : {
+            "$ref" : "#/components/schemas/Pageable"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PageResponseClaimResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/audit-logs" : {
+      "get" : {
+        "tags" : [ "Admin Verification & Queues" ],
+        "summary" : "Query audit logs",
+        "description" : "Retrieve paginated audit logs filterable by adminId, action, entityType, entityId",
+        "operationId" : "getAuditLogs",
+        "parameters" : [ {
+          "name" : "adminId",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "name" : "action",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "entityType",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "entityId",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "name" : "pageable",
+          "in" : "query",
+          "required" : true,
+          "schema" : {
+            "$ref" : "#/components/schemas/Pageable"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PageResponseAuditLogResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/devices/{id}" : {
+      "delete" : {
+        "tags" : [ "Device Tokens" ],
+        "summary" : "Delete device token",
+        "description" : "Remove a registered device token (owner only)",
+        "operationId" : "deleteDevice",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/admin/catalog/{id}/dosage-forms/{dosageForm}" : {
+      "delete" : {
+        "tags" : [ "Admin Medicine Catalog" ],
+        "summary" : "Remove an allowed dosage form from a catalog entry (refused with 409 if referenced)",
+        "operationId" : "removeDosageForm",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "name" : "dosageForm",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "TABLET", "CAPSULE", "ORAL_SOLUTION", "ORAL_GRANULES", "SC_INJECTION", "SC_PEN", "IV_INFUSION", "IV_INJECTION", "IM_INJECTION", "INHALATION", "IMPLANT" ]
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/MedicineCatalogResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components" : {
+    "schemas" : {
+      "UpdateProfileRequest" : {
+        "type" : "object",
+        "properties" : {
+          "phone" : {
+            "maxLength" : 20,
+            "minLength" : 0,
+            "type" : "string",
+            "description" : "User contact phone number",
+            "example" : "+94771234567"
+          },
+          "district" : {
+            "maxLength" : 100,
+            "minLength" : 0,
+            "type" : "string",
+            "description" : "District in Sri Lanka",
+            "example" : "Colombo"
+          },
+          "latitude" : {
+            "maximum" : 90.0,
+            "exclusiveMaximum" : false,
+            "minimum" : -90.0,
+            "exclusiveMinimum" : false,
+            "type" : "number",
+            "description" : "Latitude coordinate",
+            "example" : 6.9271
+          },
+          "longitude" : {
+            "maximum" : 180.0,
+            "exclusiveMaximum" : false,
+            "minimum" : -180.0,
+            "exclusiveMinimum" : false,
+            "type" : "number",
+            "description" : "Longitude coordinate",
+            "example" : 79.8612
+          }
+        },
+        "description" : "Request body for updating user profile"
+      },
+      "UserResponse" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "description" : "User unique ID",
+            "format" : "uuid"
+          },
+          "email" : {
+            "type" : "string",
+            "description" : "Email address"
+          },
+          "fullName" : {
+            "type" : "string",
+            "description" : "Full name"
+          },
+          "phone" : {
+            "type" : "string",
+            "description" : "Phone number"
+          },
+          "role" : {
+            "type" : "string",
+            "description" : "User role",
+            "enum" : [ "PATIENT", "DONOR", "DOCTOR", "ADMIN" ]
+          },
+          "donorType" : {
+            "type" : "string",
+            "description" : "Donor type (if role is DONOR)",
+            "enum" : [ "INDIVIDUAL", "PHARMACY" ]
+          },
+          "district" : {
+            "type" : "string",
+            "description" : "District"
+          },
+          "latitude" : {
+            "type" : "number",
+            "description" : "Latitude"
+          },
+          "longitude" : {
+            "type" : "number",
+            "description" : "Longitude"
+          },
+          "verificationStatus" : {
+            "type" : "string",
+            "description" : "Account verification status",
+            "enum" : [ "PENDING", "APPROVED", "REJECTED" ]
+          },
+          "rejectionReason" : {
+            "type" : "string",
+            "description" : "Rejection reason if verification was rejected"
+          },
+          "pharmacyName" : {
+            "type" : "string",
+            "description" : "Pharmacy name"
+          },
+          "publicAlias" : {
+            "type" : "string",
+            "description" : "Public masked identifier for patients (format PT-XXXX)"
+          },
+          "createdAt" : {
+            "type" : "string",
+            "description" : "Account creation timestamp",
+            "format" : "date-time"
+          },
+          "resubmissionCount" : {
+            "type" : "integer",
+            "description" : "Count of resubmissions following rejection",
+            "format" : "int32"
+          }
+        },
+        "description" : "Standard user response (NIC is never exposed here for privacy)"
+      },
+      "UpdateListingRequest" : {
+        "type" : "object",
+        "properties" : {
+          "priceNote" : {
+            "type" : "string"
+          },
+          "packagingSealed" : {
+            "type" : "boolean"
+          },
+          "storageNote" : {
+            "type" : "string"
+          },
+          "expiryDate" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "batchNumber" : {
+            "type" : "string"
+          },
+          "strengthValue" : {
+            "type" : "number"
+          },
+          "strengthUnit" : {
+            "type" : "string"
+          },
+          "strengthLabel" : {
+            "type" : "string"
+          },
+          "dosageForm" : {
+            "type" : "string",
+            "enum" : [ "TABLET", "CAPSULE", "ORAL_SOLUTION", "ORAL_GRANULES", "SC_INJECTION", "SC_PEN", "IV_INFUSION", "IV_INJECTION", "IM_INJECTION", "INHALATION", "IMPLANT" ]
+          },
+          "quantityTotal" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "description" : "Request to update listing details"
+      },
+      "ListingResponse" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "donorId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "donorType" : {
+            "type" : "string",
+            "enum" : [ "INDIVIDUAL", "PHARMACY" ]
+          },
+          "catalogId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "catalogCode" : {
+            "type" : "string"
+          },
+          "medicineName" : {
+            "type" : "string"
+          },
+          "handlingClass" : {
+            "type" : "string"
+          },
+          "nmraStatus" : {
+            "type" : "string"
+          },
+          "nmraWarning" : {
+            "type" : "boolean"
+          },
+          "strengthValue" : {
+            "type" : "number"
+          },
+          "strengthUnit" : {
+            "type" : "string"
+          },
+          "strengthLabel" : {
+            "type" : "string"
+          },
+          "dosageForm" : {
+            "type" : "string",
+            "enum" : [ "TABLET", "CAPSULE", "ORAL_SOLUTION", "ORAL_GRANULES", "SC_INJECTION", "SC_PEN", "IV_INFUSION", "IV_INJECTION", "IM_INJECTION", "INHALATION", "IMPLANT" ]
+          },
+          "quantityTotal" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "quantityReserved" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "quantityHandedOver" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "quantityAvailable" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "quantityUnit" : {
+            "type" : "string",
+            "enum" : [ "TABLET", "CAPSULE", "VIAL", "PEN", "BOTTLE", "SACHET", "AMPOULE", "OTHER" ]
+          },
+          "batchNumber" : {
+            "type" : "string"
+          },
+          "expiryDate" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "listingType" : {
+            "type" : "string",
+            "enum" : [ "DONATE", "FAIR_PRICE" ]
+          },
+          "priceNote" : {
+            "type" : "string"
+          },
+          "packagingSealed" : {
+            "type" : "boolean"
+          },
+          "storageNote" : {
+            "type" : "string"
+          },
+          "status" : {
+            "type" : "string",
+            "enum" : [ "PENDING", "APPROVED", "REJECTED", "WITHDRAWN", "RESERVED", "COMPLETED", "EXPIRED" ]
+          },
+          "rejectionReason" : {
+            "type" : "string"
+          },
+          "specialRiskVerified" : {
+            "type" : "boolean"
+          },
+          "specialRiskVerifiedBy" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "specialRiskVerifiedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "verifiedBy" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "verifiedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "version" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "photoFileIds" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "format" : "uuid"
+            }
+          },
+          "createdAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "updatedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        },
+        "description" : "Listing response DTO"
+      },
+      "MedicineCatalogRequest" : {
+        "required" : [ "allowedDosageForms", "category", "code", "displayName", "genericName", "handlingClass", "nmraStatus" ],
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "minLength" : 1,
+            "type" : "string"
+          },
+          "genericName" : {
+            "minLength" : 1,
+            "type" : "string"
+          },
+          "displayName" : {
+            "minLength" : 1,
+            "type" : "string"
+          },
+          "category" : {
+            "minLength" : 1,
+            "type" : "string"
+          },
+          "indicationGroup" : {
+            "type" : "string"
+          },
+          "drugClass" : {
+            "type" : "string"
+          },
+          "exampleBrand" : {
+            "type" : "string"
+          },
+          "formDescription" : {
+            "type" : "string"
+          },
+          "handlingClass" : {
+            "minLength" : 1,
+            "pattern" : "^[ABCD]$",
+            "type" : "string"
+          },
+          "nmraStatus" : {
+            "minLength" : 1,
+            "pattern" : "^(REGISTERED|NOT_REGISTERED|UNKNOWN)$",
+            "type" : "string"
+          },
+          "allowedDosageForms" : {
+            "minItems" : 1,
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "enum" : [ "TABLET", "CAPSULE", "ORAL_SOLUTION", "ORAL_GRANULES", "SC_INJECTION", "SC_PEN", "IV_INFUSION", "IV_INJECTION", "IM_INJECTION", "INHALATION", "IMPLANT" ]
+            }
+          },
+          "combination" : {
+            "type" : "boolean"
+          }
+        },
+        "description" : "Request to create or update a medicine catalog entry"
+      },
+      "MedicineCatalogResponse" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "code" : {
+            "type" : "string"
+          },
+          "genericName" : {
+            "type" : "string"
+          },
+          "displayName" : {
+            "type" : "string"
+          },
+          "category" : {
+            "type" : "string"
+          },
+          "indicationGroup" : {
+            "type" : "string"
+          },
+          "drugClass" : {
+            "type" : "string"
+          },
+          "exampleBrand" : {
+            "type" : "string"
+          },
+          "formDescription" : {
+            "type" : "string"
+          },
+          "handlingClass" : {
+            "type" : "string"
+          },
+          "nmraStatus" : {
+            "type" : "string"
+          },
+          "active" : {
+            "type" : "boolean"
+          },
+          "allowedDosageForms" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "enum" : [ "TABLET", "CAPSULE", "ORAL_SOLUTION", "ORAL_GRANULES", "SC_INJECTION", "SC_PEN", "IV_INFUSION", "IV_INJECTION", "IM_INJECTION", "INHALATION", "IMPLANT" ]
+            }
+          },
+          "combination" : {
+            "type" : "boolean"
+          }
+        },
+        "description" : "Medicine catalog item response"
+      },
+      "CreateReportRequest" : {
+        "required" : [ "description", "reportType" ],
+        "type" : "object",
+        "properties" : {
+          "reportType" : {
+            "type" : "string",
+            "enum" : [ "SUSPICIOUS_LISTING", "SUSPICIOUS_USER" ]
+          },
+          "listingId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "claimId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "description" : {
+            "maxLength" : 1000,
+            "minLength" : 10,
+            "type" : "string"
+          }
+        }
+      },
+      "UserReportResponse" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "reportType" : {
+            "type" : "string",
+            "enum" : [ "SUSPICIOUS_LISTING", "SUSPICIOUS_USER" ]
+          },
+          "listingId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "claimId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "description" : {
+            "type" : "string"
+          },
+          "status" : {
+            "type" : "string",
+            "enum" : [ "OPEN", "REVIEWED", "RESOLVED", "DISMISSED" ]
+          },
+          "createdAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        }
+      },
+      "CreatePrescriptionRequest" : {
+        "required" : [ "fileIds", "issuedDate", "items" ],
+        "type" : "object",
+        "properties" : {
+          "issuedDate" : {
+            "type" : "string",
+            "description" : "Date the prescription was issued (must not be in the future)",
+            "format" : "date"
+          },
+          "validUntil" : {
+            "type" : "string",
+            "description" : "Optional custom expiration date; defaults to issued_date + validity days (180)",
+            "format" : "date"
+          },
+          "urgent" : {
+            "type" : "boolean",
+            "description" : "Flag as urgent to prioritize matching"
+          },
+          "fileIds" : {
+            "maxItems" : 5,
+            "minItems" : 1,
+            "type" : "array",
+            "description" : "1–5 file IDs of PRESCRIPTION-purpose files owned by this patient",
+            "items" : {
+              "type" : "string",
+              "description" : "1–5 file IDs of PRESCRIPTION-purpose files owned by this patient",
+              "format" : "uuid"
+            }
+          },
+          "items" : {
+            "maxItems" : 10,
+            "minItems" : 1,
+            "type" : "array",
+            "description" : "Prescription line items",
+            "items" : {
+              "$ref" : "#/components/schemas/PrescriptionItemRequest"
+            }
+          }
+        },
+        "description" : "Create a new prescription"
+      },
+      "PrescriptionItemRequest" : {
+        "required" : [ "catalogId", "dosageForm", "quantityUnit" ],
+        "type" : "object",
+        "properties" : {
+          "catalogId" : {
+            "type" : "string",
+            "description" : "Medicine catalog entry UUID",
+            "format" : "uuid"
+          },
+          "strengthValue" : {
+            "type" : "number",
+            "description" : "Strength value (normalized by backend; use with strengthUnit)"
+          },
+          "strengthUnit" : {
+            "type" : "string",
+            "description" : "Input strength unit: g, mg, mcg, ml, mg/ml, mcg/ml, IU, IU/ml, units, units/ml"
+          },
+          "strengthLabel" : {
+            "type" : "string",
+            "description" : "Strength label for combination products (lowercase, no spaces)"
+          },
+          "dosageForm" : {
+            "type" : "string",
+            "description" : "Dosage form",
+            "enum" : [ "TABLET", "CAPSULE", "ORAL_SOLUTION", "ORAL_GRANULES", "SC_INJECTION", "SC_PEN", "IV_INFUSION", "IV_INJECTION", "IM_INJECTION", "INHALATION", "IMPLANT" ]
+          },
+          "quantity" : {
+            "minimum" : 1,
+            "type" : "integer",
+            "description" : "Quantity (count of quantity_unit)",
+            "format" : "int32"
+          },
+          "quantityUnit" : {
+            "type" : "string",
+            "description" : "Unit for quantity (TABLET, CAPSULE, VIAL, PEN, BOTTLE, SACHET, AMPOULE, OTHER)",
+            "enum" : [ "TABLET", "CAPSULE", "VIAL", "PEN", "BOTTLE", "SACHET", "AMPOULE", "OTHER" ]
+          }
+        },
+        "description" : "A single item in a prescription request"
+      },
+      "PrescriptionItemResponse" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "catalogId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "genericName" : {
+            "type" : "string"
+          },
+          "strengthValue" : {
+            "type" : "number"
+          },
+          "strengthUnit" : {
+            "type" : "string"
+          },
+          "strengthLabel" : {
+            "type" : "string"
+          },
+          "dosageForm" : {
+            "type" : "string",
+            "enum" : [ "TABLET", "CAPSULE", "ORAL_SOLUTION", "ORAL_GRANULES", "SC_INJECTION", "SC_PEN", "IV_INFUSION", "IV_INJECTION", "IM_INJECTION", "INHALATION", "IMPLANT" ]
+          },
+          "quantity" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "quantityUnit" : {
+            "type" : "string",
+            "enum" : [ "TABLET", "CAPSULE", "VIAL", "PEN", "BOTTLE", "SACHET", "AMPOULE", "OTHER" ]
+          }
+        },
+        "description" : "A single prescription item in a response"
+      },
+      "PrescriptionResponse" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "patientId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "status" : {
+            "type" : "string"
+          },
+          "rejectionReason" : {
+            "type" : "string"
+          },
+          "issuedDate" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "validUntil" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "urgent" : {
+            "type" : "boolean"
+          },
+          "verifiedBy" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "verifiedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "fileIds" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "format" : "uuid"
+            }
+          },
+          "items" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/PrescriptionItemResponse"
+            }
+          },
+          "createdAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        },
+        "description" : "Prescription details response"
+      },
+      "CreateClaimRequest" : {
+        "required" : [ "listingId", "prescriptionItemId" ],
+        "type" : "object",
+        "properties" : {
+          "prescriptionItemId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "listingId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "quantityRequested" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "description" : "Request to claim an available medicine listing against a prescription item"
+      },
+      "ClaimResponse" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "prescriptionItemId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "prescriptionId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "listingId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "patientId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "patientPublicAlias" : {
+            "type" : "string"
+          },
+          "donorId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "donorType" : {
+            "type" : "string",
+            "enum" : [ "INDIVIDUAL", "PHARMACY" ]
+          },
+          "donorDistrict" : {
+            "type" : "string"
+          },
+          "pharmacyName" : {
+            "type" : "string"
+          },
+          "medicineName" : {
+            "type" : "string"
+          },
+          "catalogCode" : {
+            "type" : "string"
+          },
+          "handlingClass" : {
+            "type" : "string"
+          },
+          "dosageForm" : {
+            "type" : "string",
+            "enum" : [ "TABLET", "CAPSULE", "ORAL_SOLUTION", "ORAL_GRANULES", "SC_INJECTION", "SC_PEN", "IV_INFUSION", "IV_INJECTION", "IM_INJECTION", "INHALATION", "IMPLANT" ]
+          },
+          "strengthValue" : {
+            "type" : "number"
+          },
+          "strengthUnit" : {
+            "type" : "string"
+          },
+          "strengthLabel" : {
+            "type" : "string"
+          },
+          "quantityRequested" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "quantityUnit" : {
+            "type" : "string",
+            "enum" : [ "TABLET", "CAPSULE", "VIAL", "PEN", "BOTTLE", "SACHET", "AMPOULE", "OTHER" ]
+          },
+          "status" : {
+            "type" : "string",
+            "enum" : [ "REQUESTED", "ADMIN_APPROVED", "ADMIN_REJECTED", "HANDOVER_ARRANGED", "COMPLETED", "CANCELLED", "ISSUE_REPORTED" ]
+          },
+          "adminId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "decisionReason" : {
+            "type" : "string"
+          },
+          "handoverArrangedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "handoverNote" : {
+            "type" : "string"
+          },
+          "patientConfirmedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "donorConfirmedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "doctorConfirmationStatus" : {
+            "type" : "string"
+          },
+          "issueReason" : {
+            "type" : "string"
+          },
+          "issueReportedBy" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "issueReportedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "cancelReason" : {
+            "type" : "string"
+          },
+          "cancelledBy" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "cancelledAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "prescriptionStatus" : {
+            "type" : "string"
+          },
+          "prescriptionValidUntil" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "prescriptionUrgent" : {
+            "type" : "boolean"
+          },
+          "donorVerificationStatus" : {
+            "type" : "string",
+            "enum" : [ "PENDING", "APPROVED", "REJECTED" ]
+          },
+          "donorBlocked" : {
+            "type" : "boolean"
+          },
+          "warnings" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "createdAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "updatedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        },
+        "description" : "Detailed claim response for patient and administrator (strictly no donor personal name/PII)"
+      },
+      "CancelClaimRequest" : {
+        "type" : "object",
+        "properties" : {
+          "reason" : {
+            "type" : "string"
+          }
+        },
+        "description" : "Optional reason when cancelling a claim"
+      },
+      "NotificationResponse" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "title" : {
+            "type" : "string"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "type" : {
+            "type" : "string"
+          },
+          "referenceId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "readAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "createdAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        },
+        "description" : "In-app notification response"
+      },
+      "FileUploadResponse" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "description" : "Unique file identifier",
+            "format" : "uuid"
+          },
+          "purpose" : {
+            "type" : "string",
+            "description" : "File purpose",
+            "enum" : [ "NIC", "PRESCRIPTION", "MEDICINE_PHOTO", "PHARMACY_LICENSE" ]
+          },
+          "originalName" : {
+            "type" : "string",
+            "description" : "Sanitized original filename"
+          },
+          "contentType" : {
+            "type" : "string",
+            "description" : "Detected MIME type"
+          },
+          "sizeBytes" : {
+            "type" : "integer",
+            "description" : "File size in bytes",
+            "format" : "int64"
+          },
+          "createdAt" : {
+            "type" : "string",
+            "description" : "Upload timestamp",
+            "format" : "date-time"
+          }
+        },
+        "description" : "Response after a successful file upload"
+      },
+      "CreateListingRequest" : {
+        "required" : [ "catalogId", "dosageForm", "expiryDate", "listingType", "photoFileIds", "quantityTotal", "quantityUnit" ],
+        "type" : "object",
+        "properties" : {
+          "catalogId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "strengthValue" : {
+            "minimum" : 0.0,
+            "exclusiveMinimum" : true,
+            "type" : "number"
+          },
+          "strengthUnit" : {
+            "type" : "string"
+          },
+          "strengthLabel" : {
+            "type" : "string"
+          },
+          "dosageForm" : {
+            "type" : "string",
+            "enum" : [ "TABLET", "CAPSULE", "ORAL_SOLUTION", "ORAL_GRANULES", "SC_INJECTION", "SC_PEN", "IV_INFUSION", "IV_INJECTION", "IM_INJECTION", "INHALATION", "IMPLANT" ]
+          },
+          "quantityTotal" : {
+            "minimum" : 1,
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "quantityUnit" : {
+            "type" : "string",
+            "enum" : [ "TABLET", "CAPSULE", "VIAL", "PEN", "BOTTLE", "SACHET", "AMPOULE", "OTHER" ]
+          },
+          "batchNumber" : {
+            "type" : "string"
+          },
+          "expiryDate" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "listingType" : {
+            "type" : "string",
+            "enum" : [ "DONATE", "FAIR_PRICE" ]
+          },
+          "priceNote" : {
+            "type" : "string"
+          },
+          "packagingSealed" : {
+            "type" : "boolean"
+          },
+          "storageNote" : {
+            "type" : "string"
+          },
+          "photoFileIds" : {
+            "maxItems" : 5,
+            "minItems" : 1,
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "format" : "uuid"
+            }
+          }
+        },
+        "description" : "Request to create a new medicine listing with photos"
+      },
+      "DoctorDecisionRequest" : {
+        "type" : "object",
+        "properties" : {
+          "note" : {
+            "type" : "string"
+          }
+        },
+        "description" : "Doctor decision on confirmation request"
+      },
+      "DoctorConfirmationResponse" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "targetType" : {
+            "type" : "string",
+            "enum" : [ "PRESCRIPTION", "CLAIM" ]
+          },
+          "targetId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "requestedById" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "doctorId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "doctorName" : {
+            "type" : "string"
+          },
+          "doctorCouncilRegNo" : {
+            "type" : "string"
+          },
+          "status" : {
+            "type" : "string",
+            "enum" : [ "PENDING", "CONFIRMED", "REJECTED" ]
+          },
+          "decidedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "note" : {
+            "type" : "string"
+          },
+          "medicineName" : {
+            "type" : "string"
+          },
+          "strength" : {
+            "type" : "string"
+          },
+          "quantity" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "patientPublicAlias" : {
+            "type" : "string"
+          },
+          "fileIds" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "format" : "uuid"
+            }
+          },
+          "prescriptionItems" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/PrescriptionItemResponse"
+            }
+          },
+          "prescriptionIssuedDate" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "prescriptionValidUntil" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "prescriptionUrgent" : {
+            "type" : "boolean"
+          },
+          "createdAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "updatedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        },
+        "description" : "Doctor confirmation response with clinical details"
+      },
+      "RegisterDeviceTokenRequest" : {
+        "required" : [ "platform", "token" ],
+        "type" : "object",
+        "properties" : {
+          "token" : {
+            "minLength" : 1,
+            "type" : "string"
+          },
+          "platform" : {
+            "minLength" : 1,
+            "type" : "string"
+          }
+        },
+        "description" : "Request to register a device push token"
+      },
+      "ReportIssueRequest" : {
+        "type" : "object",
+        "properties" : {
+          "reason" : {
+            "type" : "string"
+          },
+          "issueNote" : {
+            "type" : "string"
+          }
+        },
+        "description" : "Request to report an issue encountered during medicine handover"
+      },
+      "RegisterRequest" : {
+        "required" : [ "email", "fullName", "password", "role" ],
+        "type" : "object",
+        "properties" : {
+          "email" : {
+            "minLength" : 1,
+            "type" : "string",
+            "description" : "User email address",
+            "format" : "email",
+            "example" : "patient@capsule.lk"
+          },
+          "password" : {
+            "maxLength" : 2147483647,
+            "minLength" : 10,
+            "pattern" : "^(?=.*[A-Za-z])(?=.*\\d).{10,}$",
+            "type" : "string",
+            "description" : "Password (minimum 10 characters, at least one letter and one number)",
+            "example" : "SecretPass123"
+          },
+          "fullName" : {
+            "minLength" : 1,
+            "type" : "string",
+            "description" : "User full name",
+            "example" : "Kamal Perera"
+          },
+          "phone" : {
+            "type" : "string",
+            "description" : "Contact phone number",
+            "example" : "+94771234567"
+          },
+          "role" : {
+            "type" : "string",
+            "description" : "User role to register as",
+            "example" : "PATIENT",
+            "enum" : [ "PATIENT", "DONOR", "DOCTOR", "ADMIN" ]
+          },
+          "donorType" : {
+            "type" : "string",
+            "description" : "Donor type (required for DONOR role)",
+            "example" : "INDIVIDUAL",
+            "enum" : [ "INDIVIDUAL", "PHARMACY" ]
+          },
+          "nicNumber" : {
+            "pattern" : "^([0-9]{9}[vVxX]|[0-9]{12})?$",
+            "type" : "string",
+            "description" : "National Identity Card (NIC) number",
+            "example" : "199012345678"
+          },
+          "district" : {
+            "type" : "string",
+            "description" : "District in Sri Lanka",
+            "example" : "Colombo"
+          },
+          "latitude" : {
+            "maximum" : 90.0,
+            "exclusiveMaximum" : false,
+            "minimum" : -90.0,
+            "exclusiveMinimum" : false,
+            "type" : "number",
+            "description" : "Location latitude",
+            "example" : 6.9271
+          },
+          "longitude" : {
+            "maximum" : 180.0,
+            "exclusiveMaximum" : false,
+            "minimum" : -180.0,
+            "exclusiveMinimum" : false,
+            "type" : "number",
+            "description" : "Location longitude",
+            "example" : 79.8612
+          },
+          "pharmacyName" : {
+            "type" : "string",
+            "description" : "Pharmacy name (if donor_type is PHARMACY)",
+            "example" : "Lanka Health Pharmacy"
+          },
+          "pharmacyRegistrationNo" : {
+            "type" : "string",
+            "description" : "Pharmacy registration number",
+            "example" : "PH-2024-001"
+          },
+          "pharmacyLicenseNo" : {
+            "type" : "string",
+            "description" : "Pharmacy NMRA license number",
+            "example" : "NMRA/LIC/2026/89"
+          },
+          "doctorCouncilRegNo" : {
+            "type" : "string",
+            "description" : "Sri Lanka Medical Council registration number (if role is DOCTOR)",
+            "example" : "SLMC-45123"
+          }
+        },
+        "description" : "User self-registration request payload"
+      },
+      "ErrorResponse" : {
+        "type" : "object",
+        "properties" : {
+          "timestamp" : {
+            "type" : "string",
+            "description" : "Error timestamp in UTC",
+            "format" : "date-time"
+          },
+          "status" : {
+            "type" : "integer",
+            "description" : "HTTP status code",
+            "format" : "int32",
+            "example" : 400
+          },
+          "error" : {
+            "type" : "string",
+            "description" : "HTTP error title",
+            "example" : "Bad Request"
+          },
+          "message" : {
+            "type" : "string",
+            "description" : "Detailed error message",
+            "example" : "Validation failed for request payload"
+          },
+          "path" : {
+            "type" : "string",
+            "description" : "Request URI path",
+            "example" : "/api/v1/auth/register"
+          },
+          "validationErrors" : {
+            "type" : "object",
+            "additionalProperties" : {
+              "type" : "string",
+              "description" : "Field-level validation error map (if applicable)"
+            },
+            "description" : "Field-level validation error map (if applicable)"
+          }
+        },
+        "description" : "Consistent API error response structure"
+      },
+      "RefreshTokenRequest" : {
+        "required" : [ "refreshToken" ],
+        "type" : "object",
+        "properties" : {
+          "refreshToken" : {
+            "minLength" : 1,
+            "type" : "string",
+            "description" : "Valid refresh token string"
+          }
+        },
+        "description" : "Refresh token request payload"
+      },
+      "AuthResponse" : {
+        "type" : "object",
+        "properties" : {
+          "accessToken" : {
+            "type" : "string",
+            "description" : "Short-lived JWT access token"
+          },
+          "refreshToken" : {
+            "type" : "string",
+            "description" : "Opaque refresh token"
+          },
+          "tokenType" : {
+            "type" : "string",
+            "description" : "Token type",
+            "example" : "Bearer"
+          },
+          "expiresIn" : {
+            "type" : "integer",
+            "description" : "Access token lifespan in seconds",
+            "format" : "int64",
+            "example" : 900
+          },
+          "user" : {
+            "$ref" : "#/components/schemas/UserResponse"
+          }
+        },
+        "description" : "Authentication response containing JWT tokens"
+      },
+      "LoginRequest" : {
+        "required" : [ "email", "password" ],
+        "type" : "object",
+        "properties" : {
+          "email" : {
+            "minLength" : 1,
+            "type" : "string",
+            "description" : "User email address",
+            "format" : "email",
+            "example" : "patient@capsule.lk"
+          },
+          "password" : {
+            "minLength" : 1,
+            "type" : "string",
+            "description" : "User password",
+            "example" : "SecretPass123!"
+          }
+        },
+        "description" : "User login credentials"
+      },
+      "UserAdminResponse" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "email" : {
+            "type" : "string"
+          },
+          "fullName" : {
+            "type" : "string"
+          },
+          "phone" : {
+            "type" : "string"
+          },
+          "role" : {
+            "type" : "string",
+            "enum" : [ "PATIENT", "DONOR", "DOCTOR", "ADMIN" ]
+          },
+          "donorType" : {
+            "type" : "string",
+            "enum" : [ "INDIVIDUAL", "PHARMACY" ]
+          },
+          "nicNumber" : {
+            "type" : "string"
+          },
+          "district" : {
+            "type" : "string"
+          },
+          "latitude" : {
+            "type" : "number"
+          },
+          "longitude" : {
+            "type" : "number"
+          },
+          "verificationStatus" : {
+            "type" : "string",
+            "enum" : [ "PENDING", "APPROVED", "REJECTED" ]
+          },
+          "rejectionReason" : {
+            "type" : "string"
+          },
+          "verifiedBy" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "verifiedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "pharmacyName" : {
+            "type" : "string"
+          },
+          "pharmacyRegistrationNo" : {
+            "type" : "string"
+          },
+          "pharmacyLicenseNo" : {
+            "type" : "string"
+          },
+          "doctorCouncilRegNo" : {
+            "type" : "string"
+          },
+          "publicAlias" : {
+            "type" : "string"
+          },
+          "createdAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "updatedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "blocked" : {
+            "type" : "boolean"
+          }
+        },
+        "description" : "Detailed user view for administrative queues and verification"
+      },
+      "ReasonRequest" : {
+        "required" : [ "reason" ],
+        "type" : "object",
+        "properties" : {
+          "reason" : {
+            "minLength" : 1,
+            "type" : "string"
+          }
+        },
+        "description" : "Request carrying a mandatory reason for administrative rejection or account blocking"
+      },
+      "AdminReportResponse" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "reportType" : {
+            "type" : "string",
+            "enum" : [ "SUSPICIOUS_LISTING", "SUSPICIOUS_USER" ]
+          },
+          "reporterId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "reporterEmail" : {
+            "type" : "string"
+          },
+          "reporterFullName" : {
+            "type" : "string"
+          },
+          "reportedUserId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "reportedUserEmail" : {
+            "type" : "string"
+          },
+          "reportedUserFullName" : {
+            "type" : "string"
+          },
+          "reportedListingId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "claimId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "description" : {
+            "type" : "string"
+          },
+          "status" : {
+            "type" : "string",
+            "enum" : [ "OPEN", "REVIEWED", "RESOLVED", "DISMISSED" ]
+          },
+          "reviewedBy" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "resolutionNote" : {
+            "type" : "string"
+          },
+          "createdAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "updatedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        }
+      },
+      "ResolveReportRequest" : {
+        "required" : [ "action", "note" ],
+        "type" : "object",
+        "properties" : {
+          "action" : {
+            "type" : "string"
+          },
+          "note" : {
+            "minLength" : 1,
+            "type" : "string"
+          }
+        }
+      },
+      "RequestDoctorConfirmationRequest" : {
+        "required" : [ "doctorId" ],
+        "type" : "object",
+        "properties" : {
+          "doctorId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "note" : {
+            "type" : "string"
+          }
+        },
+        "description" : "Request to initiate doctor confirmation for a prescription or claim"
+      },
+      "ResolveIssueRequest" : {
+        "required" : [ "action", "reason" ],
+        "type" : "object",
+        "properties" : {
+          "action" : {
+            "minLength" : 1,
+            "type" : "string"
+          },
+          "reason" : {
+            "minLength" : 1,
+            "type" : "string"
+          }
+        },
+        "description" : "Admin request to resolve a reported issue on a claim (CANCEL or RESUME)"
+      },
+      "ArrangeHandoverRequest" : {
+        "required" : [ "handoverNote" ],
+        "type" : "object",
+        "properties" : {
+          "handoverNote" : {
+            "minLength" : 1,
+            "type" : "string"
+          }
+        },
+        "description" : "Request by administrator to arrange medicine handover between donor and patient"
+      },
+      "Pageable" : {
+        "type" : "object",
+        "properties" : {
+          "page" : {
+            "minimum" : 0,
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "size" : {
+            "minimum" : 1,
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "sort" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          }
+        }
+      },
+      "PageResponseUserReportResponse" : {
+        "type" : "object",
+        "properties" : {
+          "content" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/UserReportResponse"
+            }
+          },
+          "pageNumber" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "pageSize" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "totalElements" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "totalPages" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "first" : {
+            "type" : "boolean"
+          },
+          "last" : {
+            "type" : "boolean"
+          }
+        },
+        "description" : "Standardized paginated list response"
+      },
+      "PagePrescriptionResponse" : {
+        "type" : "object",
+        "properties" : {
+          "totalPages" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "totalElements" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "size" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "content" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/PrescriptionResponse"
+            }
+          },
+          "number" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "sort" : {
+            "$ref" : "#/components/schemas/SortObject"
+          },
+          "pageable" : {
+            "$ref" : "#/components/schemas/PageableObject"
+          },
+          "first" : {
+            "type" : "boolean"
+          },
+          "last" : {
+            "type" : "boolean"
+          },
+          "numberOfElements" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "empty" : {
+            "type" : "boolean"
+          }
+        }
+      },
+      "PageableObject" : {
+        "type" : "object",
+        "properties" : {
+          "offset" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "sort" : {
+            "$ref" : "#/components/schemas/SortObject"
+          },
+          "pageNumber" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "pageSize" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "paged" : {
+            "type" : "boolean"
+          },
+          "unpaged" : {
+            "type" : "boolean"
+          }
+        }
+      },
+      "SortObject" : {
+        "type" : "object",
+        "properties" : {
+          "empty" : {
+            "type" : "boolean"
+          },
+          "sorted" : {
+            "type" : "boolean"
+          },
+          "unsorted" : {
+            "type" : "boolean"
+          }
+        }
+      },
+      "MatchedListingResponse" : {
+        "type" : "object",
+        "properties" : {
+          "listingId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "catalogId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "catalogCode" : {
+            "type" : "string"
+          },
+          "medicineName" : {
+            "type" : "string"
+          },
+          "handlingClass" : {
+            "type" : "string"
+          },
+          "dosageForm" : {
+            "type" : "string",
+            "enum" : [ "TABLET", "CAPSULE", "ORAL_SOLUTION", "ORAL_GRANULES", "SC_INJECTION", "SC_PEN", "IV_INFUSION", "IV_INJECTION", "IM_INJECTION", "INHALATION", "IMPLANT" ]
+          },
+          "strengthValue" : {
+            "type" : "number"
+          },
+          "strengthUnit" : {
+            "type" : "string"
+          },
+          "strengthLabel" : {
+            "type" : "string"
+          },
+          "quantityAvailable" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "quantityTotal" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "quantityUnit" : {
+            "type" : "string",
+            "enum" : [ "TABLET", "CAPSULE", "VIAL", "PEN", "BOTTLE", "SACHET", "AMPOULE", "OTHER" ]
+          },
+          "batchNumber" : {
+            "type" : "string"
+          },
+          "expiryDate" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "listingType" : {
+            "type" : "string",
+            "enum" : [ "DONATE", "FAIR_PRICE" ]
+          },
+          "priceNote" : {
+            "type" : "string"
+          },
+          "packagingSealed" : {
+            "type" : "boolean"
+          },
+          "storageNote" : {
+            "type" : "string"
+          },
+          "donorType" : {
+            "type" : "string",
+            "enum" : [ "INDIVIDUAL", "PHARMACY" ]
+          },
+          "donorDistrict" : {
+            "type" : "string"
+          },
+          "pharmacyName" : {
+            "type" : "string"
+          },
+          "distanceKm" : {
+            "type" : "number",
+            "format" : "double"
+          },
+          "coversPrescribedQuantity" : {
+            "type" : "boolean"
+          },
+          "photoFileIds" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "format" : "uuid"
+            }
+          },
+          "unreservedQuantity" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "description" : "Matched candidate listing response for a prescription item (strictly no donor PII)"
+      },
+      "PageResponseClaimResponse" : {
+        "type" : "object",
+        "properties" : {
+          "content" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ClaimResponse"
+            }
+          },
+          "pageNumber" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "pageSize" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "totalElements" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "totalPages" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "first" : {
+            "type" : "boolean"
+          },
+          "last" : {
+            "type" : "boolean"
+          }
+        },
+        "description" : "Standardized paginated list response"
+      },
+      "PageResponseNotificationResponse" : {
+        "type" : "object",
+        "properties" : {
+          "content" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/NotificationResponse"
+            }
+          },
+          "pageNumber" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "pageSize" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "totalElements" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "totalPages" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "first" : {
+            "type" : "boolean"
+          },
+          "last" : {
+            "type" : "boolean"
+          }
+        },
+        "description" : "Standardized paginated list response"
+      },
+      "PageResponseMatchedListingResponse" : {
+        "type" : "object",
+        "properties" : {
+          "content" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/MatchedListingResponse"
+            }
+          },
+          "pageNumber" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "pageSize" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "totalElements" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "totalPages" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "first" : {
+            "type" : "boolean"
+          },
+          "last" : {
+            "type" : "boolean"
+          }
+        },
+        "description" : "Standardized paginated list response"
+      },
+      "HealthResponse" : {
+        "type" : "object",
+        "properties" : {
+          "status" : {
+            "type" : "string",
+            "description" : "Service status",
+            "example" : "UP"
+          }
+        },
+        "description" : "Health check response payload"
+      },
+      "DonorClaimResponse" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "listingId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "patientPublicAlias" : {
+            "type" : "string"
+          },
+          "medicineName" : {
+            "type" : "string"
+          },
+          "catalogCode" : {
+            "type" : "string"
+          },
+          "dosageForm" : {
+            "type" : "string",
+            "enum" : [ "TABLET", "CAPSULE", "ORAL_SOLUTION", "ORAL_GRANULES", "SC_INJECTION", "SC_PEN", "IV_INFUSION", "IV_INJECTION", "IM_INJECTION", "INHALATION", "IMPLANT" ]
+          },
+          "strengthValue" : {
+            "type" : "number"
+          },
+          "strengthUnit" : {
+            "type" : "string"
+          },
+          "strengthLabel" : {
+            "type" : "string"
+          },
+          "quantityRequested" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "quantityUnit" : {
+            "type" : "string",
+            "enum" : [ "TABLET", "CAPSULE", "VIAL", "PEN", "BOTTLE", "SACHET", "AMPOULE", "OTHER" ]
+          },
+          "status" : {
+            "type" : "string",
+            "enum" : [ "REQUESTED", "ADMIN_APPROVED", "ADMIN_REJECTED", "HANDOVER_ARRANGED", "COMPLETED", "CANCELLED", "ISSUE_REPORTED" ]
+          },
+          "urgent" : {
+            "type" : "boolean"
+          },
+          "handoverNote" : {
+            "type" : "string"
+          },
+          "handoverArrangedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "donorConfirmedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "createdAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        },
+        "description" : "Donor view of claim with strict patient privacy masking (public alias only, zero patient PII, no prescription or file ids)"
+      },
+      "PageResponseDonorClaimResponse" : {
+        "type" : "object",
+        "properties" : {
+          "content" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/DonorClaimResponse"
+            }
+          },
+          "pageNumber" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "pageSize" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "totalElements" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "totalPages" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "first" : {
+            "type" : "boolean"
+          },
+          "last" : {
+            "type" : "boolean"
+          }
+        },
+        "description" : "Standardized paginated list response"
+      },
+      "PageResponseListingResponse" : {
+        "type" : "object",
+        "properties" : {
+          "content" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ListingResponse"
+            }
+          },
+          "pageNumber" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "pageSize" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "totalElements" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "totalPages" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "first" : {
+            "type" : "boolean"
+          },
+          "last" : {
+            "type" : "boolean"
+          }
+        },
+        "description" : "Standardized paginated list response"
+      },
+      "PageResponseDoctorConfirmationResponse" : {
+        "type" : "object",
+        "properties" : {
+          "content" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/DoctorConfirmationResponse"
+            }
+          },
+          "pageNumber" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "pageSize" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "totalElements" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "totalPages" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "first" : {
+            "type" : "boolean"
+          },
+          "last" : {
+            "type" : "boolean"
+          }
+        },
+        "description" : "Standardized paginated list response"
+      },
+      "PageMedicineCatalogResponse" : {
+        "type" : "object",
+        "properties" : {
+          "totalPages" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "totalElements" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "size" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "content" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/MedicineCatalogResponse"
+            }
+          },
+          "number" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "sort" : {
+            "$ref" : "#/components/schemas/SortObject"
+          },
+          "pageable" : {
+            "$ref" : "#/components/schemas/PageableObject"
+          },
+          "first" : {
+            "type" : "boolean"
+          },
+          "last" : {
+            "type" : "boolean"
+          },
+          "numberOfElements" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "empty" : {
+            "type" : "boolean"
+          }
+        }
+      },
+      "PageResponseUserAdminResponse" : {
+        "type" : "object",
+        "properties" : {
+          "content" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/UserAdminResponse"
+            }
+          },
+          "pageNumber" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "pageSize" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "totalElements" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "totalPages" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "first" : {
+            "type" : "boolean"
+          },
+          "last" : {
+            "type" : "boolean"
+          }
+        },
+        "description" : "Standardized paginated list response"
+      },
+      "PageResponseAdminReportResponse" : {
+        "type" : "object",
+        "properties" : {
+          "content" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/AdminReportResponse"
+            }
+          },
+          "pageNumber" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "pageSize" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "totalElements" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "totalPages" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "first" : {
+            "type" : "boolean"
+          },
+          "last" : {
+            "type" : "boolean"
+          }
+        },
+        "description" : "Standardized paginated list response"
+      },
+      "DailyCount" : {
+        "type" : "object",
+        "properties" : {
+          "date" : {
+            "type" : "string"
+          },
+          "count" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }
+      },
+      "VerificationsSummaryReport" : {
+        "type" : "object",
+        "properties" : {
+          "usersByStatus" : {
+            "type" : "object",
+            "additionalProperties" : {
+              "type" : "integer",
+              "format" : "int64"
+            }
+          },
+          "prescriptionsByStatus" : {
+            "type" : "object",
+            "additionalProperties" : {
+              "type" : "integer",
+              "format" : "int64"
+            }
+          },
+          "listingsByStatus" : {
+            "type" : "object",
+            "additionalProperties" : {
+              "type" : "integer",
+              "format" : "int64"
+            }
+          },
+          "approvedPerDay" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/DailyCount"
+            }
+          },
+          "rejectedPerDay" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/DailyCount"
+            }
+          },
+          "averageHoursToVerifyUsers" : {
+            "type" : "number",
+            "format" : "double"
+          },
+          "averageHoursToVerifyPrescriptions" : {
+            "type" : "number",
+            "format" : "double"
+          },
+          "averageHoursToVerifyListings" : {
+            "type" : "number",
+            "format" : "double"
+          },
+          "currentPendingCounts" : {
+            "type" : "object",
+            "additionalProperties" : {
+              "type" : "integer",
+              "format" : "int64"
+            }
+          },
+          "oldestPendingUserAgeHours" : {
+            "type" : "number",
+            "format" : "double"
+          },
+          "oldestPendingPrescriptionAgeHours" : {
+            "type" : "number",
+            "format" : "double"
+          },
+          "oldestPendingListingAgeHours" : {
+            "type" : "number",
+            "format" : "double"
+          }
+        }
+      },
+      "UserReportsSummaryReport" : {
+        "type" : "object",
+        "properties" : {
+          "countsByStatus" : {
+            "type" : "object",
+            "additionalProperties" : {
+              "type" : "integer",
+              "format" : "int64"
+            }
+          },
+          "countsByType" : {
+            "type" : "object",
+            "additionalProperties" : {
+              "type" : "integer",
+              "format" : "int64"
+            }
+          },
+          "openCount" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "averageHoursToResolve" : {
+            "type" : "number",
+            "format" : "double"
+          }
+        }
+      },
+      "ListingsSummaryReport" : {
+        "type" : "object",
+        "properties" : {
+          "countsByStatus" : {
+            "type" : "object",
+            "additionalProperties" : {
+              "type" : "integer",
+              "format" : "int64"
+            }
+          },
+          "countsByHandlingClass" : {
+            "type" : "object",
+            "additionalProperties" : {
+              "type" : "integer",
+              "format" : "int64"
+            }
+          },
+          "approvedExpiringWithin30Days" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "approvedExpiringWithin60Days" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "approvedExpiringWithin90Days" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "expiredInRange" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }
+      },
+      "HandoversSummaryReport" : {
+        "type" : "object",
+        "properties" : {
+          "claimsByStatus" : {
+            "type" : "object",
+            "additionalProperties" : {
+              "type" : "integer",
+              "format" : "int64"
+            }
+          },
+          "completedPerDay" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/DailyCount"
+            }
+          },
+          "quantityHandedOverByCategory" : {
+            "type" : "object",
+            "additionalProperties" : {
+              "type" : "integer",
+              "format" : "int64"
+            }
+          },
+          "stuckClaims" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/StuckClaimItem"
+            }
+          }
+        }
+      },
+      "StuckClaimItem" : {
+        "type" : "object",
+        "properties" : {
+          "claimId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "ageHours" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }
+      },
+      "PageResponsePrescriptionResponse" : {
+        "type" : "object",
+        "properties" : {
+          "content" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/PrescriptionResponse"
+            }
+          },
+          "pageNumber" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "pageSize" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "totalElements" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "totalPages" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "first" : {
+            "type" : "boolean"
+          },
+          "last" : {
+            "type" : "boolean"
+          }
+        },
+        "description" : "Standardized paginated list response"
+      },
+      "AuditLogResponse" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "adminId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "action" : {
+            "type" : "string"
+          },
+          "entityType" : {
+            "type" : "string"
+          },
+          "entityId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "details" : {
+            "type" : "string"
+          },
+          "createdAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        },
+        "description" : "Audit log entry response"
+      },
+      "PageResponseAuditLogResponse" : {
+        "type" : "object",
+        "properties" : {
+          "content" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/AuditLogResponse"
+            }
+          },
+          "pageNumber" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "pageSize" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "totalElements" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "totalPages" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "first" : {
+            "type" : "boolean"
+          },
+          "last" : {
+            "type" : "boolean"
+          }
+        },
+        "description" : "Standardized paginated list response"
+      }
+    },
+    "securitySchemes" : {
+      "bearerAuth" : {
+        "type" : "http",
+        "description" : "JWT Authorization header using Bearer scheme",
+        "name" : "bearerAuth",
+        "scheme" : "bearer",
+        "bearerFormat" : "JWT"
+      }
+    }
+  }
+}

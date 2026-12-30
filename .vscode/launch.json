@@ -1,0 +1,67 @@
+{
+    "version": "0.2.0",
+    "configurations": [
+        {
+            "name": "admin-web (Chrome :5000)",
+            "cwd": "admin-web",
+            "request": "launch",
+            "type": "dart",
+            "args": [
+                "-d",
+                "chrome",
+                "--web-port",
+                "5000",
+                "--dart-define=BASE_URL=http://localhost:8080/api/v1"
+            ]
+        },
+        {
+            "name": "admin-web (profile mode)",
+            "cwd": "admin-web",
+            "request": "launch",
+            "type": "dart",
+            "flutterMode": "profile",
+            "args": [
+                "-d",
+                "chrome",
+                "--web-port",
+                "5000",
+                "--dart-define=BASE_URL=http://localhost:8080/api/v1"
+            ]
+        },
+        {
+            "name": "admin-web (release mode)",
+            "cwd": "admin-web",
+            "request": "launch",
+            "type": "dart",
+            "flutterMode": "release",
+            "args": [
+                "-d",
+                "chrome",
+                "--web-port",
+                "5000",
+                "--dart-define=BASE_URL=http://localhost:8080/api/v1"
+            ]
+        },
+        {
+            "name": "mobile (Live API - Emulator)",
+            "cwd": "mobile",
+            "request": "launch",
+            "type": "dart",
+            "args": [
+                "--dart-define=USE_MOCK_API=false",
+                "--dart-define=DEMO_MODE=false",
+                "--dart-define=BASE_URL=http://10.0.2.2:8080/api/v1"
+            ]
+        },
+        {
+            "name": "mobile (Mock Demo Mode)",
+            "cwd": "mobile",
+            "request": "launch",
+            "type": "dart",
+            "args": [
+                "--dart-define=USE_MOCK_API=true",
+                "--dart-define=DEMO_MODE=true"
+            ]
+        }
+    ]
+}

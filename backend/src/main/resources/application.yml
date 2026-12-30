@@ -1,0 +1,66 @@
+spring:
+  application:
+    name: capsule-backend
+  profiles:
+    active: ${SPRING_PROFILES_ACTIVE:dev}
+  servlet:
+    multipart:
+      max-file-size: 10MB
+      max-request-size: 10MB
+  jackson:
+    deserialization:
+      fail-on-unknown-properties: true
+
+capsule:
+  timezone: ${CAPSULE_TIMEZONE:Asia/Colombo}
+  jobs:
+    enabled: ${CAPSULE_JOBS_ENABLED:true}
+  docs:
+    enabled: ${CAPSULE_DOCS_ENABLED:false}
+  cors:
+    allowed-origins: ${CAPSULE_CORS_ORIGINS:http://localhost:3000,http://localhost:5000,http://localhost:5173}
+  listing:
+    min-shelf-life-months: 6
+    handover-buffer-days: 14
+  prescription:
+    validity-days: 180
+  claims:
+    request-timeout-days: 7
+  storage:
+    path: ${CAPSULE_STORAGE_PATH:./storage}
+    max-file-size-bytes: 10485760
+    max-uploads-per-hour: ${CAPSULE_STORAGE_MAX_UPLOADS_PER_HOUR:30}
+    user-quota-mb: ${CAPSULE_STORAGE_USER_QUOTA_MB:100}
+    orphan-retention-days: 7
+  reports:
+    max-per-day: 10
+    stuck-claim-days: 14
+  verification:
+    max-resubmissions: 3
+  rate-limit:
+    enabled: ${CAPSULE_RATE_LIMIT_ENABLED:true}
+    ip:
+      max-requests: ${CAPSULE_RATE_LIMIT_IP_MAX:1000}
+      window-seconds: ${CAPSULE_RATE_LIMIT_IP_WINDOW:60}
+    email:
+      max-requests: ${CAPSULE_RATE_LIMIT_EMAIL_MAX:1000}
+      window-seconds: ${CAPSULE_RATE_LIMIT_EMAIL_WINDOW:60}
+  security:
+    trust-proxy: ${CAPSULE_TRUST_PROXY:false}
+    max-failed-logins: 5
+    lockout-duration-minutes: 15
+    jwt:
+      secret: ${JWT_SECRET:capsule-super-secure-jwt-secret-key-32-bytes-long-min!}
+      access-token-expiration-minutes: 15
+      refresh-token-expiration-days: 7
+      refresh-token-cleanup-days: 30
+    file-encryption-key: ${CAPSULE_FILE_ENCRYPTION_KEY:MDEyMzQ1Njc4OTAxMjM0NTY3ODkwMTIzNDU2Nzg5MDE=}
+
+springdoc:
+  api-docs:
+    path: /v3/api-docs
+    version: OPENAPI_3_0
+  swagger-ui:
+    path: /swagger-ui.html
+    operations-sorter: method
+    tags-sorter: alpha
