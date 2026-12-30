@@ -50,12 +50,12 @@ flowchart TB
     end
 
     subgraph Data["Data & Encrypted Storage"]
-        PG[("PostgreSQL 16<br/>Flyway V1–V5 · pg_trgm")]
+        PG[("PostgreSQL 16<br/>Flyway V1–V6 · pg_trgm")]
         Enc[("AES-256-GCM<br/>Encrypted File Storage")]
     end
 
     subgraph External["External / Companion Services"]
-        OCR["OCR Service (Python FastAPI + Tesseract)<br/><i>Integrating next</i>"]
+        OCR["OCR Service (Python FastAPI + RapidOCR/Tesseract)<br/><i>Strictly in-memory · Advisory only</i>"]
         FCM["Push & Email Notifiers<br/><i>In-app live · FCM/Email stubs</i>"]
     end
 
@@ -66,7 +66,7 @@ flowchart TB
     Auth & Rx & Catalog --> Enc
     Jobs --> PG
     Jobs --> Enc
-    Rx -.->|Internal API Key| OCR
+    Rx -->|Internal X-API-Key| OCR
     Audit -.->|After Commit| FCM
 ```
 
@@ -95,9 +95,9 @@ flowchart TB
 ```text
 Capsule/
 ├── backend/                  # Spring Boot 3.5 REST API (Java 21, Maven, Flyway, Testcontainers)
-│   ├── src/main/java/        # Controllers, domain entities, services, security, jobs, storage
-│   ├── src/main/resources/   # application*.yml profiles & Flyway migrations (V1–V5)
-│   ├── src/test/java/        # 47 integration & unit test suites (Testcontainers PostgreSQL)
+│   ├── src/main/java/        # Controllers, domain entities, services, security, jobs, storage, OCR client
+│   ├── src/main/resources/   # application*.yml profiles & Flyway migrations (V1–V6)
+│   ├── src/test/java/        # 48 integration & unit test suites (Testcontainers PostgreSQL)
 │   ├── docs/                 # OpenAPI spec, API Guide, ER Diagram, Security Matrix, RTM
 │   ├── postman/              # Postman collection & local environment
 │   ├── scripts/              # Demo reset, OpenAPI export, smoke test & catalog prep scripts
@@ -111,10 +111,16 @@ Capsule/
 │   └── test/                 # 9 unit, widget & backend contract test files
 ├── admin-web/                # Flutter Web Admin Console
 │   ├── lib/core/             # Env, DioClient, single-flight refresh, router, theme
-│   ├── lib/data/             # Admin models & 9 Spring Boot API repositories
+│   ├── lib/data/             # Admin models (incl. OCR results) & 9 Spring Boot API repositories
 │   ├── lib/features/         # Dashboard, Users, Prescriptions, Listings, Claims, Catalog, Reports, Audit
-│   ├── lib/shared/widgets/   # Authenticated image/PDF viewer, pagination, reason & doctor dialogs
+│   ├── lib/shared/widgets/   # Authenticated image/PDF viewer, OCR advisory panel, pagination & dialogs
 │   └── test/                 # Model & API error contract tests
+├── ocr-service/              # Self-hosted Python FastAPI OCR Microservice (RapidOCR / Tesseract)
+│   ├── app/                  # FastAPI routes, API-key guard, preprocessing, fuzzy extractors & verdict engine
+│   ├── data/                 # Rare medicines reference catalog JSON
+│   ├── sample_images/        # 24 synthetic prescription & label evaluation images
+│   ├── tests/                # pytest unit & API test suites
+│   └── ACCURACY_REPORT.md    # 99.3% key-field accuracy benchmark report
 ├── docs/
 │   └── assets/               # Shared branding assets (icon.png, logo.svg)
 ├── .github/                  # GitHub Actions CI & Dependabot (configured for backend/)
@@ -219,7 +225,7 @@ GitHub Actions (`.github/workflows/ci.yml`) automatically runs `./mvnw -B verify
 - [x] Flutter Mobile App (Patient, Donor, Doctor, Dual-role switching, 2-step uploads)
 - [x] Flutter Web Admin Console (Verification queues, Catalog CRUD, Reports, PDF open/download)
 - [x] Unified monorepo structure & cross-app bug fixes
-- [ ] **OCR-Assisted Verification Service** (Python FastAPI + Tesseract — _implementation complete, push pending_)
+- [x] **OCR-Assisted Verification Service** (Python FastAPI + RapidOCR/Tesseract — _integrated into `ocr-service/`, backend Flyway `V6` + `OcrClient`, `docker-compose.yml`, CI, and Admin Web advisory panel_)
 - [ ] Production FCM push & SMTP/SMS OTP gateway delivery (currently log-only stubs)
 - [ ] Admin sub-roles (`reviewer` vs `super admin`) & CSV report exports
 

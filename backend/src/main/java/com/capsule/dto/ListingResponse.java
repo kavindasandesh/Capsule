@@ -55,6 +55,7 @@ public class ListingResponse {
     private Instant verifiedAt;
     private int version;
     private List<UUID> photoFileIds;
+    private OcrResultResponse ocrResult;
     private Instant createdAt;
     private Instant updatedAt;
 }

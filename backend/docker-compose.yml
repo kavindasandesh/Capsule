@@ -40,6 +40,23 @@ services:
     networks:
       - capsule-network
 
+  ocr-service:
+    build:
+      context: ../ocr-service
+      dockerfile: Dockerfile
+    container_name: capsule-ocr
+    restart: unless-stopped
+    environment:
+      OCR_ENVIRONMENT: ${OCR_ENVIRONMENT:-dev}
+      OCR_API_KEY: ${OCR_API_KEY:-capsule-ocr-dev-key}
+      OCR_REQUIRE_API_KEY: 'true'
+      OCR_PRESCRIPTION_VALIDITY_DAYS: 180
+      OCR_MIN_SHELF_LIFE_MONTHS: 6
+    ports:
+      - "127.0.0.1:8001:8001"
+    networks:
+      - capsule-network
+
   app:
     build:
       context: .
@@ -58,6 +75,9 @@ services:
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
       DEMO_PASSWORD: ${DEMO_PASSWORD:-}
       CAPSULE_DEMO_SEED_ENABLED: ${CAPSULE_DEMO_SEED_ENABLED:-true}
+      CAPSULE_OCR_ENABLED: ${CAPSULE_OCR_ENABLED:-true}
+      CAPSULE_OCR_BASE_URL: http://ocr-service:8001
+      CAPSULE_OCR_API_KEY: ${OCR_API_KEY:-capsule-ocr-dev-key}
     ports:
       - "8080:8080"
     volumes:
@@ -65,6 +85,8 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+      ocr-service:
+        condition: service_started
     networks:
       - capsule-network
 

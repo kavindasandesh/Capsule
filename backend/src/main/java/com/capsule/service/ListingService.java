@@ -43,6 +43,7 @@ public class ListingService {
     private final StoredFileRepository storedFileRepository;
     private final StrengthNormalizer strengthNormalizer;
     private final QuantityUnitCompatibilityValidator quantityUnitValidator;
+    private final OcrVerificationService ocrVerificationService;
 
     @Value("${capsule.listing.min-shelf-life-months:6}")
     private int minShelfLifeMonths;
@@ -178,6 +179,14 @@ public class ListingService {
         }
 
         log.info("Listing created: id={} by donor={} for catalog={}", savedListing.getId(), currentUserId, catalog.getCode());
+
+        // Trigger advisory OCR check on first label photo (never blocks listing creation)
+        try {
+            ocrVerificationService.verifyListing(savedListing, request.getPhotoFileIds());
+        } catch (Exception e) {
+            log.warn("OCR hook skipped for listing {}: {}", savedListing.getId(), e.getClass().getSimpleName());
+        }
+
         return mapToResponse(savedListing);
     }
 
@@ -420,6 +429,7 @@ public class ListingService {
                 .verifiedAt(listing.getVerifiedAt())
                 .version(listing.getVersion())
                 .photoFileIds(photoIds)
+                .ocrResult(ocrVerificationService.getLatestResult(OcrSubjectType.LISTING, listing.getId()))
                 .createdAt(listing.getCreatedAt())
                 .updatedAt(listing.getUpdatedAt())
                 .build();

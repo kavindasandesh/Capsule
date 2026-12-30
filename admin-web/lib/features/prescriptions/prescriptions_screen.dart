@@ -7,6 +7,7 @@ import '../../data/models/paged_result.dart';
 import '../../data/repositories/api_admin_prescriptions_repository.dart';
 import '../../data/repositories/api_admin_users_repository.dart';
 import '../../shared/widgets/authenticated_file_viewer.dart';
+import '../../shared/widgets/ocr_advisory_panel.dart';
 import '../../shared/widgets/page_header.dart';
 import '../../shared/widgets/pagination_bar.dart';
 import '../../shared/widgets/reason_dialog.dart';
@@ -150,6 +151,7 @@ class _PrescriptionsScreenState extends State<PrescriptionsScreen> {
                                     DataColumn(label: Text('URGENCY')),
                                     DataColumn(label: Text('ISSUED / VALID UNTIL')),
                                     DataColumn(label: Text('SCANS')),
+                                    DataColumn(label: Text('OCR')),
                                     DataColumn(label: Text('STATUS')),
                                     DataColumn(label: Text('ACTION')),
                                   ],
@@ -181,6 +183,8 @@ class _PrescriptionsScreenState extends State<PrescriptionsScreen> {
                                             '${DioClient.formatDate(rx.issuedDate)} → ${DioClient.formatDate(rx.validUntil)}')),
                                         DataCell(
                                             Text('${rx.fileIds.length} file(s)')),
+                                        DataCell(OcrAdvisoryPanel.badgeFor(
+                                            rx.ocrResult)),
                                         DataCell(
                                             StatusBadge.fromStatus(rx.status)),
                                         DataCell(
@@ -353,6 +357,7 @@ class _PrescriptionReviewDialogState extends State<_PrescriptionReviewDialog> {
                                       color: AppColors.error,
                                       fontWeight: FontWeight.w600)),
                             ],
+                            OcrAdvisoryPanel(ocrResult: rx.ocrResult),
                           ],
                         ),
                       ),

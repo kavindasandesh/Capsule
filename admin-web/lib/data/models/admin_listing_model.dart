@@ -1,4 +1,5 @@
 import '../../core/network/dio_client.dart';
+import 'ocr_result_model.dart';
 
 /// Maps Spring Boot `ListingResponse` (`GET /api/v1/admin/listings`).
 class AdminListingModel {
@@ -28,6 +29,7 @@ class AdminListingModel {
   final String? rejectionReason;
   final bool specialRiskVerified;
   final List<String> photoFileIds;
+  final OcrResultModel? ocrResult;
   final DateTime? createdAt;
 
   const AdminListingModel({
@@ -57,6 +59,7 @@ class AdminListingModel {
     this.rejectionReason,
     this.specialRiskVerified = false,
     this.photoFileIds = const [],
+    this.ocrResult,
     this.createdAt,
   });
 
@@ -107,6 +110,9 @@ class AdminListingModel {
       photoFileIds: (json['photoFileIds'] as List<dynamic>? ?? const [])
           .map((e) => e.toString())
           .toList(),
+      ocrResult: json['ocrResult'] is Map<String, dynamic>
+          ? OcrResultModel.fromJson(json['ocrResult'] as Map<String, dynamic>)
+          : null,
       createdAt: json['createdAt'] != null
           ? DateTime.tryParse(json['createdAt'].toString())
           : null,

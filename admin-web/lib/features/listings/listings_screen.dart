@@ -6,6 +6,7 @@ import '../../data/models/admin_listing_model.dart';
 import '../../data/models/paged_result.dart';
 import '../../data/repositories/api_admin_listings_repository.dart';
 import '../../shared/widgets/authenticated_file_viewer.dart';
+import '../../shared/widgets/ocr_advisory_panel.dart';
 import '../../shared/widgets/page_header.dart';
 import '../../shared/widgets/pagination_bar.dart';
 import '../../shared/widgets/reason_dialog.dart';
@@ -148,6 +149,7 @@ class _ListingsScreenState extends State<ListingsScreen> {
                                     DataColumn(label: Text('QTY (AVAIL / TOTAL)')),
                                     DataColumn(label: Text('EXPIRY')),
                                     DataColumn(label: Text('TYPE')),
+                                    DataColumn(label: Text('OCR')),
                                     DataColumn(label: Text('STATUS')),
                                     DataColumn(label: Text('ACTION')),
                                   ],
@@ -168,6 +170,8 @@ class _ListingsScreenState extends State<ListingsScreen> {
                                         DataCell(Text(l.listingType == 'DONATE'
                                             ? 'Donate'
                                             : 'Fair Price')),
+                                        DataCell(OcrAdvisoryPanel.badgeFor(
+                                            l.ocrResult)),
                                         DataCell(
                                             StatusBadge.fromStatus(l.status)),
                                         DataCell(
@@ -364,6 +368,7 @@ class _ListingReviewDialogState extends State<_ListingReviewDialog> {
                               _KV('Storage Note', l.storageNote!),
                             if (l.rejectionReason != null)
                               _KV('Rejection Reason', l.rejectionReason!),
+                            OcrAdvisoryPanel(ocrResult: l.ocrResult),
                           ],
                         ),
                       ),

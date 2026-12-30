@@ -1,4 +1,5 @@
 import '../../core/network/dio_client.dart';
+import 'ocr_result_model.dart';
 
 /// Maps Spring Boot `PrescriptionItemResponse`.
 class AdminPrescriptionItemModel {
@@ -50,6 +51,7 @@ class AdminPrescriptionModel {
   final DateTime? verifiedAt;
   final List<String> fileIds;
   final List<AdminPrescriptionItemModel> items;
+  final OcrResultModel? ocrResult;
   final DateTime? createdAt;
 
   const AdminPrescriptionModel({
@@ -64,6 +66,7 @@ class AdminPrescriptionModel {
     this.verifiedAt,
     this.fileIds = const [],
     this.items = const [],
+    this.ocrResult,
     this.createdAt,
   });
 
@@ -95,6 +98,9 @@ class AdminPrescriptionModel {
           .whereType<Map<String, dynamic>>()
           .map(AdminPrescriptionItemModel.fromJson)
           .toList(),
+      ocrResult: json['ocrResult'] is Map<String, dynamic>
+          ? OcrResultModel.fromJson(json['ocrResult'] as Map<String, dynamic>)
+          : null,
       createdAt: json['createdAt'] != null
           ? DateTime.tryParse(json['createdAt'].toString())
           : null,

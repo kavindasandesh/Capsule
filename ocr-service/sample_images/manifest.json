@@ -1,0 +1,610 @@
+{
+  "reference_date": "2026-06-15",
+  "total_samples": 24,
+  "samples": [
+    {
+      "id": "rx_01",
+      "filename": "rx_01_imatinib_pass.png",
+      "type": "prescription",
+      "scenario": "Clean printed prescription (Imatinib mesylate 400 mg Tablet)",
+      "is_printed_readable": true,
+      "details": {
+        "generic_name": "Imatinib mesylate",
+        "strength": "400 mg",
+        "dosage_form": "Tablet",
+        "quantity": 30,
+        "prescription_date": "2026-06-05",
+        "doctor_name": "Dr. Nimal Perera",
+        "doctor_registration_number": "SLMC 18452"
+      },
+      "expected_verdict": "PASS",
+      "expected_ocr_available": true,
+      "ground_truth": {
+        "medicine_name": "Imatinib mesylate",
+        "strength": "400 mg",
+        "dosage_form": "tablet",
+        "quantity": 30,
+        "prescription_date": "2026-06-05",
+        "doctor_name": "Dr. Nimal Perera",
+        "doctor_registration_number": "SLMC 18452"
+      }
+    },
+    {
+      "id": "rx_02",
+      "filename": "rx_02_palbociclib_pass.png",
+      "type": "prescription",
+      "scenario": "Clean printed prescription (Palbociclib 125 mg Capsule)",
+      "is_printed_readable": true,
+      "details": {
+        "generic_name": "Palbociclib",
+        "strength": "125 mg",
+        "dosage_form": "Capsule",
+        "quantity": 21,
+        "prescription_date": "2026-06-10",
+        "doctor_name": "Dr. Sanduni Fernando",
+        "doctor_registration_number": "SLMC 22310"
+      },
+      "expected_verdict": "PASS",
+      "expected_ocr_available": true,
+      "ground_truth": {
+        "medicine_name": "Palbociclib",
+        "strength": "125 mg",
+        "dosage_form": "capsule",
+        "quantity": 21,
+        "prescription_date": "2026-06-10",
+        "doctor_name": "Dr. Sanduni Fernando",
+        "doctor_registration_number": "SLMC 22310"
+      }
+    },
+    {
+      "id": "rx_03",
+      "filename": "rx_03_osimertinib_pass.png",
+      "type": "prescription",
+      "scenario": "Slightly rotated (2.5 deg) prescription (Osimertinib 80 mg Tablet)",
+      "is_printed_readable": true,
+      "details": {
+        "generic_name": "Osimertinib",
+        "strength": "80 mg",
+        "dosage_form": "Tablet",
+        "quantity": 30,
+        "prescription_date": "2026-06-01",
+        "doctor_name": "Dr. Kamal Wijesinghe",
+        "doctor_registration_number": "SLMC 19844"
+      },
+      "expected_verdict": "PASS",
+      "expected_ocr_available": true,
+      "ground_truth": {
+        "medicine_name": "Osimertinib",
+        "strength": "80 mg",
+        "dosage_form": "tablet",
+        "quantity": 30,
+        "prescription_date": "2026-06-01",
+        "doctor_name": "Dr. Kamal Wijesinghe",
+        "doctor_registration_number": "SLMC 19844"
+      }
+    },
+    {
+      "id": "rx_04",
+      "filename": "rx_04_abiraterone_pass.png",
+      "type": "prescription",
+      "scenario": "ISO-dated prescription (Abiraterone 250 mg Tablet)",
+      "is_printed_readable": true,
+      "details": {
+        "generic_name": "Abiraterone",
+        "strength": "250 mg",
+        "dosage_form": "Tablet",
+        "quantity": 120,
+        "prescription_date": "2026-06-12",
+        "doctor_name": "Dr. Dilhani Jayawardena",
+        "doctor_registration_number": "SLMC 24115"
+      },
+      "expected_verdict": "PASS",
+      "expected_ocr_available": true,
+      "ground_truth": {
+        "medicine_name": "Abiraterone",
+        "strength": "250 mg",
+        "dosage_form": "tablet",
+        "quantity": 120,
+        "prescription_date": "2026-06-12",
+        "doctor_name": "Dr. Dilhani Jayawardena",
+        "doctor_registration_number": "SLMC 24115"
+      }
+    },
+    {
+      "id": "rx_05",
+      "filename": "rx_05_rivaroxaban_pass.png",
+      "type": "prescription",
+      "scenario": "Mild camera noise prescription (Rivaroxaban 20 mg Tablet)",
+      "is_printed_readable": true,
+      "details": {
+        "generic_name": "Rivaroxaban",
+        "strength": "20 mg",
+        "dosage_form": "Tablet",
+        "quantity": 28,
+        "prescription_date": "2026-06-08",
+        "doctor_name": "Dr. Ruwan Bandara",
+        "doctor_registration_number": "SLMC 17620"
+      },
+      "expected_verdict": "PASS",
+      "expected_ocr_available": true,
+      "ground_truth": {
+        "medicine_name": "Rivaroxaban",
+        "strength": "20 mg",
+        "dosage_form": "tablet",
+        "quantity": 28,
+        "prescription_date": "2026-06-08",
+        "doctor_name": "Dr. Ruwan Bandara",
+        "doctor_registration_number": "SLMC 17620"
+      }
+    },
+    {
+      "id": "rx_06",
+      "filename": "rx_06_apixaban_pass.png",
+      "type": "prescription",
+      "scenario": "Clean printed prescription (Apixaban 5 mg Tablet)",
+      "is_printed_readable": true,
+      "details": {
+        "generic_name": "Apixaban",
+        "strength": "5 mg",
+        "dosage_form": "Tablet",
+        "quantity": 60,
+        "prescription_date": "2026-06-14",
+        "doctor_name": "Dr. Tharushi Silva",
+        "doctor_registration_number": "SLMC 25901"
+      },
+      "expected_verdict": "PASS",
+      "expected_ocr_available": true,
+      "ground_truth": {
+        "medicine_name": "Apixaban",
+        "strength": "5 mg",
+        "dosage_form": "tablet",
+        "quantity": 60,
+        "prescription_date": "2026-06-14",
+        "doctor_name": "Dr. Tharushi Silva",
+        "doctor_registration_number": "SLMC 25901"
+      }
+    },
+    {
+      "id": "rx_07",
+      "filename": "rx_07_deferasirox_gram_pass.png",
+      "type": "prescription",
+      "scenario": "Unit equivalence 0.5 g vs 500 mg (Deferasirox)",
+      "is_printed_readable": true,
+      "details": {
+        "generic_name": "Deferasirox",
+        "strength": "500 mg",
+        "dosage_form": "Tablet",
+        "quantity": 30,
+        "prescription_date": "2026-06-02",
+        "doctor_name": "Dr. Mahesh Gunasekara",
+        "doctor_registration_number": "SLMC 21048"
+      },
+      "expected_verdict": "PASS",
+      "expected_ocr_available": true,
+      "ground_truth": {
+        "medicine_name": "Deferasirox",
+        "strength": "500 mg",
+        "dosage_form": "tablet",
+        "quantity": 30,
+        "prescription_date": "2026-06-02",
+        "doctor_name": "Dr. Mahesh Gunasekara",
+        "doctor_registration_number": "SLMC 21048"
+      }
+    },
+    {
+      "id": "rx_08",
+      "filename": "rx_08_adalimumab_pass.png",
+      "type": "prescription",
+      "scenario": "Rotated (-2.5 deg) concentration strength 40 mg/0.4 ml (Adalimumab)",
+      "is_printed_readable": true,
+      "details": {
+        "generic_name": "Adalimumab",
+        "strength": "40 mg",
+        "dosage_form": "Injection",
+        "quantity": 2,
+        "prescription_date": "2026-06-11",
+        "doctor_name": "Dr. Anushka Rajapaksha",
+        "doctor_registration_number": "SLMC 20319"
+      },
+      "expected_verdict": "PASS",
+      "expected_ocr_available": true,
+      "ground_truth": {
+        "medicine_name": "Adalimumab",
+        "strength": "40 mg",
+        "dosage_form": "injection",
+        "quantity": 2,
+        "prescription_date": "2026-06-11",
+        "doctor_name": "Dr. Anushka Rajapaksha",
+        "doctor_registration_number": "SLMC 20319"
+      }
+    },
+    {
+      "id": "rx_09",
+      "filename": "rx_09_expired_rx_fail.png",
+      "type": "prescription",
+      "scenario": "Expired prescription (>30 days old, Semaglutide 1 mg)",
+      "is_printed_readable": true,
+      "details": {
+        "generic_name": "Semaglutide",
+        "strength": "1 mg",
+        "dosage_form": "Injection",
+        "quantity": 1,
+        "prescription_date": "2026-03-01",
+        "doctor_name": "Dr. Pradeep Senanayake",
+        "doctor_registration_number": "SLMC 16402"
+      },
+      "expected_verdict": "FAIL",
+      "expected_ocr_available": true,
+      "ground_truth": {
+        "medicine_name": "Semaglutide",
+        "strength": "1 mg",
+        "dosage_form": "injection",
+        "quantity": 1,
+        "prescription_date": "2026-03-01",
+        "doctor_name": "Dr. Pradeep Senanayake",
+        "doctor_registration_number": "SLMC 16402"
+      }
+    },
+    {
+      "id": "rx_10",
+      "filename": "rx_10_strength_mismatch_fail.png",
+      "type": "prescription",
+      "scenario": "Strength mismatch (150 mg printed vs 100 mg entered, Olaparib)",
+      "is_printed_readable": true,
+      "details": {
+        "generic_name": "Olaparib",
+        "strength": "100 mg",
+        "dosage_form": "Tablet",
+        "quantity": 56,
+        "prescription_date": "2026-06-09",
+        "doctor_name": "Dr. Chaminda De Silva",
+        "doctor_registration_number": "SLMC 19112"
+      },
+      "expected_verdict": "FAIL",
+      "expected_ocr_available": true,
+      "ground_truth": {
+        "medicine_name": "Olaparib",
+        "strength": "150 mg",
+        "dosage_form": "tablet",
+        "quantity": 56,
+        "prescription_date": "2026-06-09",
+        "doctor_name": "Dr. Chaminda De Silva",
+        "doctor_registration_number": "SLMC 19112"
+      }
+    },
+    {
+      "id": "rx_11",
+      "filename": "rx_11_blurry_warn.png",
+      "type": "prescription",
+      "scenario": "Severely blurry low-quality prescription photo (Enzalutamide)",
+      "is_printed_readable": false,
+      "details": {
+        "generic_name": "Enzalutamide",
+        "strength": "40 mg",
+        "dosage_form": "Capsule",
+        "quantity": 112,
+        "prescription_date": "2026-06-07",
+        "doctor_name": "Dr. Lakshman Peris",
+        "doctor_registration_number": "SLMC 14820"
+      },
+      "expected_verdict": "WARN",
+      "expected_ocr_available": null,
+      "ground_truth": {}
+    },
+    {
+      "id": "rx_12",
+      "filename": "rx_12_blank_unreadable_warn.png",
+      "type": "prescription",
+      "scenario": "Blank/unreadable prescription photo (manual review fallback)",
+      "is_printed_readable": false,
+      "details": {
+        "generic_name": "Imatinib mesylate",
+        "strength": "400 mg",
+        "dosage_form": "Tablet"
+      },
+      "expected_verdict": "WARN",
+      "expected_ocr_available": false,
+      "ground_truth": {}
+    },
+    {
+      "id": "lbl_01",
+      "filename": "lbl_01_imatinib_pass.png",
+      "type": "label",
+      "scenario": "Clean box label with MM/YYYY expiry + MFG (Imatinib / Glivec)",
+      "is_printed_readable": true,
+      "details": {
+        "medicine_name": "Imatinib mesylate",
+        "brand": "Glivec",
+        "strength": "400 mg",
+        "dosage_form": "Tablet",
+        "batch_number": "BN2026A41",
+        "expiry_date": "03/2028"
+      },
+      "expected_verdict": "PASS",
+      "expected_ocr_available": true,
+      "ground_truth": {
+        "medicine_name": "Imatinib mesylate",
+        "brand": "Glivec",
+        "strength": "400 mg",
+        "dosage_form": "tablet",
+        "batch_number": "BN2026A41",
+        "expiry_date": "2028-03"
+      }
+    },
+    {
+      "id": "lbl_02",
+      "filename": "lbl_02_palbociclib_pass.png",
+      "type": "label",
+      "scenario": "Dot expiry format MM.YYYY + MFG (Palbociclib / Ibrance)",
+      "is_printed_readable": true,
+      "details": {
+        "medicine_name": "Palbociclib",
+        "brand": "Ibrance",
+        "strength": "125 mg",
+        "dosage_form": "Capsule",
+        "batch_number": "LOT78421B",
+        "expiry_date": "08.2028"
+      },
+      "expected_verdict": "PASS",
+      "expected_ocr_available": true,
+      "ground_truth": {
+        "medicine_name": "Palbociclib",
+        "brand": "Ibrance",
+        "strength": "125 mg",
+        "dosage_form": "capsule",
+        "batch_number": "LOT78421B",
+        "expiry_date": "2028-08"
+      }
+    },
+    {
+      "id": "lbl_03",
+      "filename": "lbl_03_osimertinib_pass.png",
+      "type": "label",
+      "scenario": "Rotated (3 deg) ISO YYYY-MM expiry (Osimertinib / Tagrisso)",
+      "is_printed_readable": true,
+      "details": {
+        "medicine_name": "Osimertinib",
+        "brand": "Tagrisso",
+        "strength": "80 mg",
+        "dosage_form": "Tablet",
+        "batch_number": "OS802609",
+        "expiry_date": "2028-11"
+      },
+      "expected_verdict": "PASS",
+      "expected_ocr_available": true,
+      "ground_truth": {
+        "medicine_name": "Osimertinib",
+        "brand": "Tagrisso",
+        "strength": "80 mg",
+        "dosage_form": "tablet",
+        "batch_number": "OS802609",
+        "expiry_date": "2028-11"
+      }
+    },
+    {
+      "id": "lbl_04",
+      "filename": "lbl_04_abiraterone_pass.png",
+      "type": "label",
+      "scenario": "Noisy photo with MON YYYY expiry (Abiraterone / Zytiga)",
+      "is_printed_readable": true,
+      "details": {
+        "medicine_name": "Abiraterone",
+        "brand": "Zytiga",
+        "strength": "250 mg",
+        "dosage_form": "Tablet",
+        "batch_number": "ZT44910K",
+        "expiry_date": "MAR 2029"
+      },
+      "expected_verdict": "PASS",
+      "expected_ocr_available": true,
+      "ground_truth": {
+        "medicine_name": "Abiraterone",
+        "brand": "Zytiga",
+        "strength": "250 mg",
+        "dosage_form": "tablet",
+        "batch_number": "ZT44910K",
+        "expiry_date": "2029-03"
+      }
+    },
+    {
+      "id": "lbl_05",
+      "filename": "lbl_05_rivaroxaban_pass.png",
+      "type": "label",
+      "scenario": "Short MM/YY expiry format (Rivaroxaban / Xarelto)",
+      "is_printed_readable": true,
+      "details": {
+        "medicine_name": "Rivaroxaban",
+        "brand": "Xarelto",
+        "strength": "20 mg",
+        "dosage_form": "Tablet",
+        "batch_number": "XR90124M",
+        "expiry_date": "06/2028"
+      },
+      "expected_verdict": "PASS",
+      "expected_ocr_available": true,
+      "ground_truth": {
+        "medicine_name": "Rivaroxaban",
+        "brand": "Xarelto",
+        "strength": "20 mg",
+        "dosage_form": "tablet",
+        "batch_number": "XR90124M",
+        "expiry_date": "2028-06"
+      }
+    },
+    {
+      "id": "lbl_06",
+      "filename": "lbl_06_apixaban_pass.png",
+      "type": "label",
+      "scenario": "Rotated (-2 deg) clean label (Apixaban / Eliquis)",
+      "is_printed_readable": true,
+      "details": {
+        "medicine_name": "Apixaban",
+        "brand": "Eliquis",
+        "strength": "5 mg",
+        "dosage_form": "Tablet",
+        "batch_number": "EQ55102C",
+        "expiry_date": "12/2027"
+      },
+      "expected_verdict": "PASS",
+      "expected_ocr_available": true,
+      "ground_truth": {
+        "medicine_name": "Apixaban",
+        "brand": "Eliquis",
+        "strength": "5 mg",
+        "dosage_form": "tablet",
+        "batch_number": "EQ55102C",
+        "expiry_date": "2027-12"
+      }
+    },
+    {
+      "id": "lbl_07",
+      "filename": "lbl_07_dapagliflozin_pass.png",
+      "type": "label",
+      "scenario": "Clean box label (Dapagliflozin / Farxiga)",
+      "is_printed_readable": true,
+      "details": {
+        "medicine_name": "Dapagliflozin",
+        "brand": "Farxiga",
+        "strength": "10 mg",
+        "dosage_form": "Tablet",
+        "batch_number": "FX30918D",
+        "expiry_date": "09/2028"
+      },
+      "expected_verdict": "PASS",
+      "expected_ocr_available": true,
+      "ground_truth": {
+        "medicine_name": "Dapagliflozin",
+        "brand": "Farxiga",
+        "strength": "10 mg",
+        "dosage_form": "tablet",
+        "batch_number": "FX30918D",
+        "expiry_date": "2028-09"
+      }
+    },
+    {
+      "id": "lbl_08",
+      "filename": "lbl_08_enzalutamide_pass.png",
+      "type": "label",
+      "scenario": "Clean box label (Enzalutamide / Xtandi)",
+      "is_printed_readable": true,
+      "details": {
+        "medicine_name": "Enzalutamide",
+        "brand": "Xtandi",
+        "strength": "40 mg",
+        "dosage_form": "Capsule",
+        "batch_number": "XT61204P",
+        "expiry_date": "11/2027"
+      },
+      "expected_verdict": "PASS",
+      "expected_ocr_available": true,
+      "ground_truth": {
+        "medicine_name": "Enzalutamide",
+        "brand": "Xtandi",
+        "strength": "40 mg",
+        "dosage_form": "capsule",
+        "batch_number": "XT61204P",
+        "expiry_date": "2027-11"
+      }
+    },
+    {
+      "id": "lbl_09",
+      "filename": "lbl_09_expired_fail.png",
+      "type": "label",
+      "scenario": "Expired medicine label EXP 01/2025 (Deferasirox / Exjade)",
+      "is_printed_readable": true,
+      "details": {
+        "medicine_name": "Deferasirox",
+        "brand": "Exjade",
+        "strength": "500 mg",
+        "dosage_form": "Tablet",
+        "batch_number": "EX10294A",
+        "expiry_date": "01/2025"
+      },
+      "expected_verdict": "FAIL",
+      "expected_ocr_available": true,
+      "ground_truth": {
+        "medicine_name": "Deferasirox",
+        "brand": "Exjade",
+        "strength": "500 mg",
+        "dosage_form": "tablet",
+        "batch_number": "EX10294A",
+        "expiry_date": "2025-01"
+      }
+    },
+    {
+      "id": "lbl_10",
+      "filename": "lbl_10_below_shelf_life_fail.png",
+      "type": "label",
+      "scenario": "Below 6-month minimum shelf life EXP 09/2026 (Olaparib / Lynparza)",
+      "is_printed_readable": true,
+      "details": {
+        "medicine_name": "Olaparib",
+        "brand": "Lynparza",
+        "strength": "150 mg",
+        "dosage_form": "Tablet",
+        "batch_number": "LY50211R",
+        "expiry_date": "09/2026"
+      },
+      "expected_verdict": "FAIL",
+      "expected_ocr_available": true,
+      "ground_truth": {
+        "medicine_name": "Olaparib",
+        "brand": "Lynparza",
+        "strength": "150 mg",
+        "dosage_form": "tablet",
+        "batch_number": "LY50211R",
+        "expiry_date": "2026-09"
+      }
+    },
+    {
+      "id": "lbl_11",
+      "filename": "lbl_11_strength_mismatch_fail.png",
+      "type": "label",
+      "scenario": "Strength mismatch (100 mg on box vs 400 mg entered, Imatinib)",
+      "is_printed_readable": true,
+      "details": {
+        "medicine_name": "Imatinib mesylate",
+        "brand": "Glivec",
+        "strength": "400 mg",
+        "dosage_form": "Tablet",
+        "batch_number": "IM10088Z",
+        "expiry_date": "05/2028"
+      },
+      "expected_verdict": "FAIL",
+      "expected_ocr_available": true,
+      "ground_truth": {
+        "medicine_name": "Imatinib mesylate",
+        "brand": "Glivec",
+        "strength": "100 mg",
+        "dosage_form": "tablet",
+        "batch_number": "IM10088Z",
+        "expiry_date": "2028-05"
+      }
+    },
+    {
+      "id": "lbl_12",
+      "filename": "lbl_12_medicine_mismatch_fail.png",
+      "type": "label",
+      "scenario": "Medicine mismatch (Semaglutide on box vs Adalimumab entered)",
+      "is_printed_readable": true,
+      "details": {
+        "medicine_name": "Adalimumab",
+        "brand": "Humira",
+        "strength": "40 mg",
+        "dosage_form": "Injection",
+        "batch_number": "OZ77312N",
+        "expiry_date": "08/2028"
+      },
+      "expected_verdict": "FAIL",
+      "expected_ocr_available": true,
+      "ground_truth": {
+        "medicine_name": "Semaglutide",
+        "brand": "Ozempic",
+        "strength": "1 mg",
+        "dosage_form": "injection",
+        "batch_number": "OZ77312N",
+        "expiry_date": "2028-08"
+      }
+    }
+  ]
+}

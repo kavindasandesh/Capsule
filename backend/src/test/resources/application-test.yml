@@ -1,6 +1,8 @@
 capsule:
   jobs:
     enabled: false
+  ocr:
+    enabled: false
   rate-limit:
     ip:
       max-requests: 1000

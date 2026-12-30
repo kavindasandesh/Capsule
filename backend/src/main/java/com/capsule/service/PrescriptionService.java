@@ -32,6 +32,7 @@ public class PrescriptionService {
     private final MedicineCatalogDosageFormRepository dosageFormRepository;
     private final StrengthNormalizer strengthNormalizer;
     private final QuantityUnitCompatibilityValidator quantityValidator;
+    private final OcrVerificationService ocrVerificationService;
 
     @Transactional
     public PrescriptionResponse createPrescription(CreatePrescriptionRequest request, User patient) {
@@ -90,6 +91,31 @@ public class PrescriptionService {
 
         Prescription saved = prescriptionRepository.save(prescription);
         log.info("Prescription created: id={} patient={} items={}", saved.getId(), patient.getId(), saved.getItems().size());
+
+        // Trigger advisory OCR check on first prescription image (never blocks submission)
+        if (!saved.getItems().isEmpty()) {
+            PrescriptionItem firstItem = saved.getItems().get(0);
+            String genericName = catalogRepository.findById(firstItem.getCatalogId())
+                    .map(MedicineCatalog::getDisplayName)
+                    .orElse("");
+            String strength = (firstItem.getStrengthLabel() != null && !firstItem.getStrengthLabel().isBlank())
+                    ? firstItem.getStrengthLabel()
+                    : (firstItem.getStrengthValue() != null
+                            ? firstItem.getStrengthValue().stripTrailingZeros().toPlainString() + " " +
+                                (firstItem.getStrengthUnit() != null ? firstItem.getStrengthUnit().toLowerCase() : "")
+                            : "");
+            try {
+                ocrVerificationService.verifyPrescription(
+                        saved,
+                        request.getFileIds(),
+                        genericName,
+                        strength.trim(),
+                        firstItem.getDosageForm().name().replace('_', ' '),
+                        firstItem.getQuantity());
+            } catch (Exception e) {
+                log.warn("OCR hook skipped for prescription {}: {}", saved.getId(), e.getClass().getSimpleName());
+            }
+        }
 
         return mapToResponse(saved);
     }
@@ -216,6 +242,7 @@ public class PrescriptionService {
                 .verifiedAt(p.getVerifiedAt())
                 .fileIds(fileIds)
                 .items(itemResponses)
+                .ocrResult(ocrVerificationService.getLatestResult(OcrSubjectType.PRESCRIPTION, p.getId()))
                 .createdAt(p.getCreatedAt())
                 .build();
     }

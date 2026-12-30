@@ -29,5 +29,6 @@ public class PrescriptionResponse {
     private Instant verifiedAt;
     private List<UUID> fileIds;
     private List<PrescriptionItemResponse> items;
+    private OcrResultResponse ocrResult;
     private Instant createdAt;
 }

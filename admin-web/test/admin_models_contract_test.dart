@@ -1,6 +1,7 @@
 import 'package:capsule_admin/core/network/api_error.dart';
 import 'package:capsule_admin/data/models/admin_claim_model.dart';
 import 'package:capsule_admin/data/models/admin_listing_model.dart';
+import 'package:capsule_admin/data/models/admin_prescription_model.dart';
 import 'package:capsule_admin/data/models/admin_user_model.dart';
 import 'package:capsule_admin/data/models/catalog_medicine_model.dart';
 import 'package:capsule_admin/data/models/dashboard_summary_models.dart';
@@ -171,6 +172,63 @@ void main() {
         ),
       );
       expect(err.message, contains('Code is required'));
+    });
+
+    test('AdminPrescriptionModel and AdminListingModel parse advisory ocrResult', () {
+      final ocrJson = {
+        'verdict': 'PASS',
+        'ocrAvailable': true,
+        'confidence': 0.99,
+        'advisoryNotice': 'Automated OCR suggestion only.',
+        'fields': [
+          {
+            'field': 'generic_name',
+            'enteredValue': 'Imatinib',
+            'foundValue': 'Imatinib',
+            'score': 1.0,
+            'match': true,
+            'status': 'MATCH',
+            'note': 'Exact match',
+          },
+        ],
+        'reasons': ['All required fields matched.'],
+        'warnings': ['Mild glare detected'],
+        'processingTimeMs': 1520,
+      };
+
+      final rx = AdminPrescriptionModel.fromJson({
+        'id': 'rx-1',
+        'patientId': 'p-1',
+        'status': 'PENDING',
+        'ocrResult': ocrJson,
+      });
+      expect(rx.ocrResult, isNotNull);
+      expect(rx.ocrResult!.verdict, equals('PASS'));
+      expect(rx.ocrResult!.ocrAvailable, isTrue);
+      expect(rx.ocrResult!.fields.first.enteredValue, equals('Imatinib'));
+      expect(rx.ocrResult!.warnings, contains('Mild glare detected'));
+
+      final listing = AdminListingModel.fromJson({
+        'id': 'l-2',
+        'donorId': 'd-2',
+        'catalogId': 'c-2',
+        'catalogCode': 'ONC-01',
+        'medicineName': 'Imatinib',
+        'handlingClass': 'A',
+        'nmraStatus': 'REGISTERED',
+        'dosageForm': 'TABLET',
+        'quantityTotal': 10,
+        'quantityReserved': 0,
+        'quantityHandedOver': 0,
+        'quantityAvailable': 10,
+        'quantityUnit': 'TABLET',
+        'listingType': 'DONATE',
+        'status': 'PENDING',
+        'ocrResult': ocrJson,
+      });
+      expect(listing.ocrResult, isNotNull);
+      expect(listing.ocrResult!.verdict, equals('PASS'));
+      expect(listing.ocrResult!.processingTimeMs, equals(1520));
     });
   });
 }

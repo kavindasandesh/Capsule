@@ -1,0 +1,890 @@
+[
+  {
+    "id": "ONC-01",
+    "category": "Oncology",
+    "generic_name": "Trastuzumab",
+    "dosage_form": "IV infusion",
+    "example_brands": [
+      "Herceptin"
+    ],
+    "handling_class": "C"
+  },
+  {
+    "id": "ONC-02",
+    "category": "Oncology",
+    "generic_name": "Pertuzumab",
+    "dosage_form": "IV infusion",
+    "example_brands": [
+      "Perjeta"
+    ],
+    "handling_class": "C"
+  },
+  {
+    "id": "ONC-03",
+    "category": "Oncology",
+    "generic_name": "Trastuzumab emtansine",
+    "dosage_form": "IV infusion",
+    "example_brands": [
+      "Kadcyla"
+    ],
+    "handling_class": "C"
+  },
+  {
+    "id": "ONC-04",
+    "category": "Oncology",
+    "generic_name": "Fulvestrant",
+    "dosage_form": "IM injection",
+    "example_brands": [
+      "Faslodex"
+    ],
+    "handling_class": "C"
+  },
+  {
+    "id": "ONC-05",
+    "category": "Oncology",
+    "generic_name": "Palbociclib",
+    "dosage_form": "Oral capsule/tablet",
+    "example_brands": [
+      "Ibrance"
+    ],
+    "handling_class": "A"
+  },
+  {
+    "id": "ONC-06",
+    "category": "Oncology",
+    "generic_name": "Ribociclib",
+    "dosage_form": "Oral tablet",
+    "example_brands": [
+      "Kisqali"
+    ],
+    "handling_class": "A"
+  },
+  {
+    "id": "ONC-07",
+    "category": "Oncology",
+    "generic_name": "Olaparib",
+    "dosage_form": "Oral tablet",
+    "example_brands": [
+      "Lynparza"
+    ],
+    "handling_class": "A"
+  },
+  {
+    "id": "ONC-08",
+    "category": "Oncology",
+    "generic_name": "Lapatinib",
+    "dosage_form": "Oral tablet",
+    "example_brands": [
+      "Tykerb"
+    ],
+    "handling_class": "A"
+  },
+  {
+    "id": "ONC-09",
+    "category": "Oncology",
+    "generic_name": "Gefitinib",
+    "dosage_form": "Oral tablet",
+    "example_brands": [
+      "Iressa"
+    ],
+    "handling_class": "A"
+  },
+  {
+    "id": "ONC-10",
+    "category": "Oncology",
+    "generic_name": "Erlotinib",
+    "dosage_form": "Oral tablet",
+    "example_brands": [
+      "Tarceva"
+    ],
+    "handling_class": "A"
+  },
+  {
+    "id": "ONC-11",
+    "category": "Oncology",
+    "generic_name": "Osimertinib",
+    "dosage_form": "Oral tablet",
+    "example_brands": [
+      "Tagrisso"
+    ],
+    "handling_class": "A"
+  },
+  {
+    "id": "ONC-12",
+    "category": "Oncology",
+    "generic_name": "Crizotinib",
+    "dosage_form": "Oral capsule",
+    "example_brands": [
+      "Xalkori"
+    ],
+    "handling_class": "A"
+  },
+  {
+    "id": "ONC-13",
+    "category": "Oncology",
+    "generic_name": "Ceritinib",
+    "dosage_form": "Oral capsule/tablet",
+    "example_brands": [
+      "Zykadia"
+    ],
+    "handling_class": "A"
+  },
+  {
+    "id": "ONC-14",
+    "category": "Oncology",
+    "generic_name": "Pembrolizumab",
+    "dosage_form": "IV infusion",
+    "example_brands": [
+      "Keytruda"
+    ],
+    "handling_class": "C"
+  },
+  {
+    "id": "ONC-15",
+    "category": "Oncology",
+    "generic_name": "Atezolizumab",
+    "dosage_form": "IV infusion",
+    "example_brands": [
+      "Tecentriq"
+    ],
+    "handling_class": "C"
+  },
+  {
+    "id": "ONC-16",
+    "category": "Oncology",
+    "generic_name": "Cemiplimab",
+    "dosage_form": "IV infusion",
+    "example_brands": [
+      "Libtayo"
+    ],
+    "handling_class": "C"
+  },
+  {
+    "id": "ONC-17",
+    "category": "Oncology",
+    "generic_name": "Nivolumab",
+    "dosage_form": "IV infusion",
+    "example_brands": [
+      "Opdivo"
+    ],
+    "handling_class": "C"
+  },
+  {
+    "id": "ONC-18",
+    "category": "Oncology",
+    "generic_name": "Bevacizumab",
+    "dosage_form": "IV infusion",
+    "example_brands": [
+      "Avastin"
+    ],
+    "handling_class": "C"
+  },
+  {
+    "id": "ONC-19",
+    "category": "Oncology",
+    "generic_name": "Abiraterone",
+    "dosage_form": "Oral tablet",
+    "example_brands": [
+      "Zytiga"
+    ],
+    "handling_class": "A"
+  },
+  {
+    "id": "ONC-20",
+    "category": "Oncology",
+    "generic_name": "Enzalutamide",
+    "dosage_form": "Oral capsule/tablet",
+    "example_brands": [
+      "Xtandi"
+    ],
+    "handling_class": "A"
+  },
+  {
+    "id": "ONC-21",
+    "category": "Oncology",
+    "generic_name": "Cabazitaxel",
+    "dosage_form": "IV infusion",
+    "example_brands": [
+      "Jevtana"
+    ],
+    "handling_class": "C"
+  },
+  {
+    "id": "ONC-22",
+    "category": "Oncology",
+    "generic_name": "Goserelin",
+    "dosage_form": "Depot implant (SC)",
+    "example_brands": [
+      "Zoladex"
+    ],
+    "handling_class": "C"
+  },
+  {
+    "id": "ONC-23",
+    "category": "Oncology",
+    "generic_name": "Rituximab",
+    "dosage_form": "IV infusion",
+    "example_brands": [
+      "MabThera",
+      "Rituxan"
+    ],
+    "handling_class": "C"
+  },
+  {
+    "id": "ONC-24",
+    "category": "Oncology",
+    "generic_name": "Bortezomib",
+    "dosage_form": "SC/IV injection",
+    "example_brands": [
+      "Velcade"
+    ],
+    "handling_class": "C"
+  },
+  {
+    "id": "ONC-25",
+    "category": "Oncology",
+    "generic_name": "Lenalidomide",
+    "dosage_form": "Oral capsule",
+    "example_brands": [
+      "Revlimid"
+    ],
+    "handling_class": "D"
+  },
+  {
+    "id": "ONC-26",
+    "category": "Oncology",
+    "generic_name": "Pomalidomide",
+    "dosage_form": "Oral capsule",
+    "example_brands": [
+      "Pomalyst",
+      "Imnovid"
+    ],
+    "handling_class": "D"
+  },
+  {
+    "id": "ONC-27",
+    "category": "Oncology",
+    "generic_name": "Nilotinib",
+    "dosage_form": "Oral capsule",
+    "example_brands": [
+      "Tasigna"
+    ],
+    "handling_class": "A"
+  },
+  {
+    "id": "ONC-28",
+    "category": "Oncology",
+    "generic_name": "Dasatinib",
+    "dosage_form": "Oral tablet",
+    "example_brands": [
+      "Sprycel"
+    ],
+    "handling_class": "A"
+  },
+  {
+    "id": "ONC-29",
+    "category": "Oncology",
+    "generic_name": "Azacitidine",
+    "dosage_form": "SC/IV injection",
+    "example_brands": [
+      "Vidaza"
+    ],
+    "handling_class": "C"
+  },
+  {
+    "id": "ONC-30",
+    "category": "Oncology",
+    "generic_name": "Decitabine",
+    "dosage_form": "IV infusion",
+    "example_brands": [
+      "Dacogen"
+    ],
+    "handling_class": "C"
+  },
+  {
+    "id": "ONC-31",
+    "category": "Oncology",
+    "generic_name": "Ibrutinib",
+    "dosage_form": "Oral capsule/tablet",
+    "example_brands": [
+      "Imbruvica"
+    ],
+    "handling_class": "A"
+  },
+  {
+    "id": "ONC-32",
+    "category": "Oncology",
+    "generic_name": "Sunitinib",
+    "dosage_form": "Oral capsule",
+    "example_brands": [
+      "Sutent"
+    ],
+    "handling_class": "A"
+  },
+  {
+    "id": "ONC-33",
+    "category": "Oncology",
+    "generic_name": "Pazopanib",
+    "dosage_form": "Oral tablet",
+    "example_brands": [
+      "Votrient"
+    ],
+    "handling_class": "A"
+  },
+  {
+    "id": "ONC-34",
+    "category": "Oncology",
+    "generic_name": "Everolimus",
+    "dosage_form": "Oral tablet",
+    "example_brands": [
+      "Afinitor"
+    ],
+    "handling_class": "A"
+  },
+  {
+    "id": "ONC-35",
+    "category": "Oncology",
+    "generic_name": "Sorafenib",
+    "dosage_form": "Oral tablet",
+    "example_brands": [
+      "Nexavar"
+    ],
+    "handling_class": "A"
+  },
+  {
+    "id": "ONC-36",
+    "category": "Oncology",
+    "generic_name": "Lenvatinib",
+    "dosage_form": "Oral capsule",
+    "example_brands": [
+      "Lenvima"
+    ],
+    "handling_class": "A"
+  },
+  {
+    "id": "ONC-37",
+    "category": "Oncology",
+    "generic_name": "Regorafenib",
+    "dosage_form": "Oral tablet",
+    "example_brands": [
+      "Stivarga"
+    ],
+    "handling_class": "A"
+  },
+  {
+    "id": "ONC-38",
+    "category": "Oncology",
+    "generic_name": "Cetuximab",
+    "dosage_form": "IV infusion",
+    "example_brands": [
+      "Erbitux"
+    ],
+    "handling_class": "C"
+  },
+  {
+    "id": "ONC-39",
+    "category": "Oncology",
+    "generic_name": "Panitumumab",
+    "dosage_form": "IV infusion",
+    "example_brands": [
+      "Vectibix"
+    ],
+    "handling_class": "C"
+  },
+  {
+    "id": "ONC-40",
+    "category": "Oncology",
+    "generic_name": "Nab-paclitaxel",
+    "dosage_form": "IV infusion",
+    "example_brands": [
+      "Abraxane"
+    ],
+    "handling_class": "C"
+  },
+  {
+    "id": "ONC-41",
+    "category": "Oncology",
+    "generic_name": "Topotecan",
+    "dosage_form": "IV infusion",
+    "example_brands": [
+      "Hycamtin"
+    ],
+    "handling_class": "C"
+  },
+  {
+    "id": "ONC-42",
+    "category": "Oncology",
+    "generic_name": "Trabectedin",
+    "dosage_form": "IV infusion",
+    "example_brands": [
+      "Yondelis"
+    ],
+    "handling_class": "C"
+  },
+  {
+    "id": "ONC-43",
+    "category": "Oncology",
+    "generic_name": "Pegfilgrastim",
+    "dosage_form": "SC injection (pre-filled)",
+    "example_brands": [
+      "Neulasta"
+    ],
+    "handling_class": "B"
+  },
+  {
+    "id": "ONC-44",
+    "category": "Oncology",
+    "generic_name": "Filgrastim",
+    "dosage_form": "SC injection",
+    "example_brands": [
+      "Neupogen"
+    ],
+    "handling_class": "B"
+  },
+  {
+    "id": "ONC-45",
+    "category": "Oncology",
+    "generic_name": "Imatinib mesylate",
+    "dosage_form": "Oral tablet",
+    "example_brands": [
+      "Gleevec",
+      "Glivec",
+      "Veenat"
+    ],
+    "handling_class": "A",
+    "aliases": [
+      "Imatinib"
+    ]
+  },
+  {
+    "id": "CVD-01",
+    "category": "Cardiovascular",
+    "generic_name": "Sacubitril/valsartan",
+    "dosage_form": "Oral tablet",
+    "example_brands": [
+      "Entresto"
+    ],
+    "handling_class": "A"
+  },
+  {
+    "id": "CVD-02",
+    "category": "Cardiovascular",
+    "generic_name": "Dapagliflozin",
+    "dosage_form": "Oral tablet",
+    "example_brands": [
+      "Farxiga"
+    ],
+    "handling_class": "A"
+  },
+  {
+    "id": "CVD-03",
+    "category": "Cardiovascular",
+    "generic_name": "Empagliflozin",
+    "dosage_form": "Oral tablet",
+    "example_brands": [
+      "Jardiance"
+    ],
+    "handling_class": "A"
+  },
+  {
+    "id": "CVD-04",
+    "category": "Cardiovascular",
+    "generic_name": "Rivaroxaban",
+    "dosage_form": "Oral tablet",
+    "example_brands": [
+      "Xarelto"
+    ],
+    "handling_class": "A"
+  },
+  {
+    "id": "CVD-05",
+    "category": "Cardiovascular",
+    "generic_name": "Apixaban",
+    "dosage_form": "Oral tablet",
+    "example_brands": [
+      "Eliquis"
+    ],
+    "handling_class": "A"
+  },
+  {
+    "id": "CVD-06",
+    "category": "Cardiovascular",
+    "generic_name": "Dabigatran",
+    "dosage_form": "Oral capsule",
+    "example_brands": [
+      "Pradaxa"
+    ],
+    "handling_class": "A"
+  },
+  {
+    "id": "CVD-07",
+    "category": "Cardiovascular",
+    "generic_name": "Edoxaban",
+    "dosage_form": "Oral tablet",
+    "example_brands": [
+      "Lixiana",
+      "Savaysa"
+    ],
+    "handling_class": "A"
+  },
+  {
+    "id": "CVD-08",
+    "category": "Cardiovascular",
+    "generic_name": "Evolocumab",
+    "dosage_form": "SC injection (every 2 weeks)",
+    "example_brands": [
+      "Repatha"
+    ],
+    "handling_class": "B"
+  },
+  {
+    "id": "CVD-09",
+    "category": "Cardiovascular",
+    "generic_name": "Alirocumab",
+    "dosage_form": "SC injection (every 2 weeks)",
+    "example_brands": [
+      "Praluent"
+    ],
+    "handling_class": "B"
+  },
+  {
+    "id": "CVD-10",
+    "category": "Cardiovascular",
+    "generic_name": "Inclisiran",
+    "dosage_form": "SC injection given by a clinician",
+    "example_brands": [
+      "Leqvio"
+    ],
+    "handling_class": "C"
+  },
+  {
+    "id": "CVD-11",
+    "category": "Cardiovascular",
+    "generic_name": "Tafamidis",
+    "dosage_form": "Oral capsule",
+    "example_brands": [
+      "Vyndaqel"
+    ],
+    "handling_class": "A"
+  },
+  {
+    "id": "CVD-12",
+    "category": "Cardiovascular",
+    "generic_name": "Bosentan",
+    "dosage_form": "Oral tablet",
+    "example_brands": [
+      "Tracleer"
+    ],
+    "handling_class": "D"
+  },
+  {
+    "id": "CVD-13",
+    "category": "Cardiovascular",
+    "generic_name": "Ambrisentan",
+    "dosage_form": "Oral tablet",
+    "example_brands": [
+      "Volibris",
+      "Letairis"
+    ],
+    "handling_class": "D"
+  },
+  {
+    "id": "CVD-14",
+    "category": "Cardiovascular",
+    "generic_name": "Macitentan",
+    "dosage_form": "Oral tablet",
+    "example_brands": [
+      "Opsumit"
+    ],
+    "handling_class": "D"
+  },
+  {
+    "id": "CVD-15",
+    "category": "Cardiovascular",
+    "generic_name": "Sildenafil (PAH strength)",
+    "dosage_form": "Oral tablet",
+    "example_brands": [
+      "Revatio"
+    ],
+    "handling_class": "A"
+  },
+  {
+    "id": "CVD-16",
+    "category": "Cardiovascular",
+    "generic_name": "Tadalafil (PAH strength)",
+    "dosage_form": "Oral tablet",
+    "example_brands": [
+      "Adcirca"
+    ],
+    "handling_class": "A"
+  },
+  {
+    "id": "CVD-17",
+    "category": "Cardiovascular",
+    "generic_name": "Riociguat",
+    "dosage_form": "Oral tablet",
+    "example_brands": [
+      "Adempas"
+    ],
+    "handling_class": "D"
+  },
+  {
+    "id": "CVD-18",
+    "category": "Cardiovascular",
+    "generic_name": "Selexipag",
+    "dosage_form": "Oral tablet",
+    "example_brands": [
+      "Uptravi"
+    ],
+    "handling_class": "D"
+  },
+  {
+    "id": "CVD-19",
+    "category": "Cardiovascular",
+    "generic_name": "Treprostinil",
+    "dosage_form": "SC or IV infusion",
+    "example_brands": [
+      "Remodulin"
+    ],
+    "handling_class": "C"
+  },
+  {
+    "id": "CVD-20",
+    "category": "Cardiovascular",
+    "generic_name": "Iloprost",
+    "dosage_form": "Inhaled (nebulised)",
+    "example_brands": [
+      "Ventavis"
+    ],
+    "handling_class": "C"
+  },
+  {
+    "id": "CVD-21",
+    "category": "Cardiovascular",
+    "generic_name": "Epoprostenol",
+    "dosage_form": "Continuous IV infusion",
+    "example_brands": [
+      "Flolan"
+    ],
+    "handling_class": "C"
+  },
+  {
+    "id": "HAE-01",
+    "category": "Haematology",
+    "generic_name": "Deferasirox",
+    "dosage_form": "Dispersible or film-coated tablet",
+    "example_brands": [
+      "Exjade",
+      "Jadenu"
+    ],
+    "handling_class": "A"
+  },
+  {
+    "id": "HAE-02",
+    "category": "Haematology",
+    "generic_name": "Emicizumab",
+    "dosage_form": "SC injection",
+    "example_brands": [
+      "Hemlibra"
+    ],
+    "handling_class": "B"
+  },
+  {
+    "id": "HAE-03",
+    "category": "Haematology",
+    "generic_name": "Coagulation factor VIII (recombinant)",
+    "dosage_form": "IV injection",
+    "example_brands": [],
+    "handling_class": "B"
+  },
+  {
+    "id": "HAE-04",
+    "category": "Haematology",
+    "generic_name": "Coagulation factor IX (recombinant)",
+    "dosage_form": "IV injection",
+    "example_brands": [],
+    "handling_class": "B"
+  },
+  {
+    "id": "RAR-01",
+    "category": "Rare genetic / metabolic",
+    "generic_name": "Elexacaftor + tezacaftor + ivacaftor",
+    "dosage_form": "Oral tablet / granules",
+    "example_brands": [
+      "Trikafta",
+      "Kaftrio"
+    ],
+    "handling_class": "A"
+  },
+  {
+    "id": "RAR-02",
+    "category": "Rare genetic / metabolic",
+    "generic_name": "Imiglucerase (enzyme replacement)",
+    "dosage_form": "IV infusion",
+    "example_brands": [
+      "Cerezyme"
+    ],
+    "handling_class": "C"
+  },
+  {
+    "id": "RAR-03",
+    "category": "Rare genetic / metabolic",
+    "generic_name": "Alglucosidase alfa (enzyme replacement)",
+    "dosage_form": "IV infusion",
+    "example_brands": [
+      "Myozyme",
+      "Lumizyme"
+    ],
+    "handling_class": "C"
+  },
+  {
+    "id": "RAR-04",
+    "category": "Rare genetic / metabolic",
+    "generic_name": "Agalsidase alfa / beta (enzyme replacement)",
+    "dosage_form": "IV infusion",
+    "example_brands": [
+      "Replagal",
+      "Fabrazyme"
+    ],
+    "handling_class": "C"
+  },
+  {
+    "id": "RAR-05",
+    "category": "Rare genetic / metabolic",
+    "generic_name": "Laronidase (enzyme replacement)",
+    "dosage_form": "IV infusion",
+    "example_brands": [
+      "Aldurazyme"
+    ],
+    "handling_class": "C"
+  },
+  {
+    "id": "RAR-06",
+    "category": "Rare genetic / metabolic",
+    "generic_name": "Idursulfase (enzyme replacement)",
+    "dosage_form": "IV infusion",
+    "example_brands": [
+      "Elaprase"
+    ],
+    "handling_class": "C"
+  },
+  {
+    "id": "RAR-07",
+    "category": "Rare genetic / metabolic",
+    "generic_name": "Galsulfase (enzyme replacement)",
+    "dosage_form": "IV infusion",
+    "example_brands": [
+      "Naglazyme"
+    ],
+    "handling_class": "C"
+  },
+  {
+    "id": "RAR-08",
+    "category": "Rare genetic / metabolic",
+    "generic_name": "Risdiplam",
+    "dosage_form": "Oral solution",
+    "example_brands": [
+      "Evrysdi"
+    ],
+    "handling_class": "B"
+  },
+  {
+    "id": "IMM-01",
+    "category": "Immunology",
+    "generic_name": "Adalimumab",
+    "dosage_form": "SC pre-filled pen / syringe",
+    "example_brands": [
+      "Humira"
+    ],
+    "handling_class": "B"
+  },
+  {
+    "id": "IMM-02",
+    "category": "Immunology",
+    "generic_name": "Ustekinumab",
+    "dosage_form": "SC pre-filled syringe / pen",
+    "example_brands": [
+      "Stelara"
+    ],
+    "handling_class": "B"
+  },
+  {
+    "id": "NEU-01",
+    "category": "Neurology",
+    "generic_name": "Rituximab (off-label for MS)",
+    "dosage_form": "IV infusion",
+    "example_brands": [
+      "MabThera",
+      "Rituxan"
+    ],
+    "handling_class": "C"
+  },
+  {
+    "id": "NEU-02",
+    "category": "Neurology",
+    "generic_name": "Cladribine (oral, MS)",
+    "dosage_form": "Oral tablet",
+    "example_brands": [
+      "Mavenclad"
+    ],
+    "handling_class": "D"
+  },
+  {
+    "id": "NEU-03",
+    "category": "Neurology",
+    "generic_name": "Glatiramer acetate",
+    "dosage_form": "SC injection",
+    "example_brands": [
+      "Copaxone"
+    ],
+    "handling_class": "B"
+  },
+  {
+    "id": "END-01",
+    "category": "Endocrine / diabetes",
+    "generic_name": "Semaglutide",
+    "dosage_form": "SC pen",
+    "example_brands": [
+      "Ozempic"
+    ],
+    "handling_class": "B"
+  },
+  {
+    "id": "END-02",
+    "category": "Endocrine / diabetes",
+    "generic_name": "Dulaglutide",
+    "dosage_form": "SC pen",
+    "example_brands": [
+      "Trulicity"
+    ],
+    "handling_class": "B"
+  },
+  {
+    "id": "END-03",
+    "category": "Endocrine / diabetes",
+    "generic_name": "Liraglutide",
+    "dosage_form": "SC pen",
+    "example_brands": [
+      "Victoza"
+    ],
+    "handling_class": "B"
+  },
+  {
+    "id": "END-04",
+    "category": "Endocrine / diabetes",
+    "generic_name": "Tirzepatide",
+    "dosage_form": "SC pen",
+    "example_brands": [
+      "Mounjaro"
+    ],
+    "handling_class": "B"
+  },
+  {
+    "id": "END-05",
+    "category": "Endocrine / diabetes",
+    "generic_name": "Insulin - rapid-acting analogues",
+    "dosage_form": "SC pen / cartridge / vial",
+    "example_brands": [],
+    "handling_class": "B"
+  }
+]
